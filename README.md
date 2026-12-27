@@ -4,6 +4,9 @@
 
 # quickCast
 
+- `ctrl + click` To read the [docs](https://jhauga.github.io/quickCast/)
+- `ctrl + click` To try the [remote on Wokwi](https://wokwi.com/projects/484547742133869569)
+
 quickCast puts your laptop on your TV with one button, using a small remote you build yourself. The laptop can stay closed on a shelf while you watch.
 
 > **Status:** early development. The laptop program works with ordinary keys in test mode, and with every button of an on-screen copy of the remote, and is waiting for a first try with a TV. The parts list, wiring guide, a first printable case and the remote's program are ready, waiting for the parts to arrive.
