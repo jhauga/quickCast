@@ -2,16 +2,18 @@
 
 ## Current
 
-- [x] Push the owner's first commit to `origin` and turn on GitHub Pages for `/docs`
-  - From: Phase 11: Publishing and the First CI Run
-- [x] Make the link check count only files Git would publish, and drop the README's
-  link to the unpublished `PLAN.md`
-  - From: Phase 11: Publishing and the First CI Run
-- [x] Download AutoHotkey in the Windows CI job from its GitHub release, checked
-  against the same SHA-256
-  - From: Phase 11: Publishing and the First CI Run
-- [x] Record the first CI run's results in `docs/developers.md`
-  - From: Phase 11: Publishing and the First CI Run
+- [x] Build the on-screen remote with the CI runner's gcc 15.2, which stopped the
+  Windows job: the function pointer cast in `esp32/emulator/src/remote_window.cpp`
+  - From: Phase 12: The Windows CI Job
+- [x] Retry replacing a file for about a second when safe saving finds it held by
+  another program, such as a virus scanner, with tests for a short and a long hold
+  - From: Phase 12: The Windows CI Job
+- [x] Keep the files and log lines of `tests/ahk/run.ahk` out of quickCast's real data
+  folder
+  - From: Phase 12: The Windows CI Job
+- [x] Record the second CI run's results, and how to build with the runner's
+  compiler, in `docs/developers.md`
+  - From: Phase 12: The Windows CI Job
 
 ## Phase 0: Casting Test
 
@@ -182,24 +184,27 @@ owner to commit the fix.
 - [ ] Check: the Windows CI job installs AutoHotkey and passes `npm test`
   - Run locally 2026-12-27: the changed install step downloads the GitHub release,
     matches the pinned SHA-256 and unpacks AutoHotkey 2.0.35
+  - Passed 2026-12-27 in the second CI run: the install step, and the AutoHotkey
+    host's own tests. The on-screen remote did not build, which Phase 12 fixes
+  - Passed 2026-12-27 on the owner's laptop with gcc 15.2, the runner's compiler:
+    `npm test`, 150 tests, with the self-test skipped as on CI
   - Waiting for the owner: commit the staged fix. The next run pushes `main` and
     checks the CI run
 
+## Phase 12: The Windows CI Job
+
+Getting the Windows CI job to pass. The second CI run installed AutoHotkey and found
+that the runner's newer compiler refuses one line of the on-screen remote, and a run on
+the owner's laptop showed that safe saving stops when another program holds a file for
+a moment. The work fixes both and tests them, so it is a patch version update, from
+`1.0.0-alpha.0.6.3` to `1.0.0-alpha.0.6.4`. All four items were queued into
+`## Current` on 2026-12-27. Whether the job passes waits for the owner to commit the
+fix.
+
 ## Complete
 
-> 43 earlier items in `TODO-archive.md`, newest last.
+> 47 earlier items in `TODO-archive.md`, newest last.
 
-- [x] Controls for the power switch, the Bluetooth connection, the battery level and
-  sleep, and a log of every key pressed and released
-  - From: Phase 8: Remote Emulator
-- [x] Tests for the emulated parts, run by `npm test` when a compiler is found
-  - From: Phase 8: Remote Emulator
-- [x] With quickCast running, press every button on the emulated remote: Home pressed
-  and held, mouse mode, presets, bookmark, media keys, sleep and wake
-  - From: Phase 9: Emulator Checks
-- [x] Plain-language guide to trying quickCast without the remote, linked from the
-  README and the website
-  - From: Phase 9: Emulator Checks
 - [x] Record the results in `docs/developers.md`, and list every remaining `TODO:`
   - From: Phase 9: Emulator Checks
 - [x] Record the owner's answers to decisions 3 and 7 in the decisions file
@@ -224,3 +229,13 @@ owner to commit the fix.
   - Done 2026-12-27: `main` pushed after the owner's first commit, and Pages turned on
     for `/docs`. The website answers at <https://jhauga.github.io/quickCast/>
   - From: Phase 6: Polish
+- [x] Push the owner's first commit to `origin` and turn on GitHub Pages for `/docs`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Make the link check count only files Git would publish, and drop the README's
+  link to the unpublished `PLAN.md`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Download AutoHotkey in the Windows CI job from its GitHub release, checked
+  against the same SHA-256
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Record the first CI run's results in `docs/developers.md`
+  - From: Phase 11: Publishing and the First CI Run

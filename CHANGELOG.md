@@ -2,6 +2,19 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.6.4] - 2026-12-27
+
+### Added
+
+- Tests that safe saving waits for a file another program holds for a moment, and gives up, keeping the old file and leaving no temporary file, when the hold lasts.
+- The second CI run's results, and how to build the emulator with the CI runner's compiler, in `docs/developers.md`.
+
+### Fixed
+
+- The on-screen remote builds with gcc 15.2, the compiler on the Windows CI runner, which refused a cast between function pointer types in `esp32/emulator/src/remote_window.cpp`.
+- Safe saving tries again for about a second when Windows refuses to replace a file because another program, such as a virus scanner, holds it. The save used to fail at once, which stopped the AutoHotkey tests partway through one run on a laptop.
+- `tests/ahk/run.ahk` writes its files and log lines to its own temporary folder, not to quickCast's data folder in `%LOCALAPPDATA%`.
+
 ## [1.0.0-alpha.0.6.3] - 2026-12-27
 
 ### Added

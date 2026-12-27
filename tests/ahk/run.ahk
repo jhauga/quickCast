@@ -34,6 +34,8 @@ Throws(fn) {
 Paths.Init()
 temp := A_Temp "\quickcast-ahk-test-" A_TickCount
 DirCreate(temp)
+; Keeps the files and log lines these tests write out of quickCast's real data folder.
+Paths.data := temp, Paths.log := temp "\quickcast.log"
 
 ; ---- Json ----
 data := Json.Parse('{"name":"Example 55\" TV","n":12,"f":1.5,"t":true,"x":false,"z":null,"list":[1,"two"],"nested":{"a":{}}}')
@@ -66,6 +68,20 @@ Check("Store refuses to overwrite a damaged file", Throws(() => Store.Save(path,
 Check("Store keeps the damaged text", FileRead(path, "UTF-8") == '{"a": ')
 Check("Store does not replace a damaged file with the example", !Store.EnsureFromExample(path, Paths.examples "\settings.json"))
 Check("Store reports a missing file", Store.Load(temp "\none.json").missing)
+busy := temp "\busy.json"
+Store.Save(busy, Map("a", 1))
+pauses := []
+savedPause := Store.GetOwnPropDesc("Pause")
+lock := FileOpen(busy, "r -d")
+Store.DefineProp("Pause", { call: (*) => (pauses.Push(1), lock.Close()) })
+Store.Save(busy, Map("a", 2))
+Check("Store waits for a file another program holds for a moment", pauses.Length = 1 && Store.Load(busy).data["a"] = 2, pauses.Length " waits")
+lock := FileOpen(busy, "r -d")
+Store.DefineProp("Pause", { call: (*) => 0 })
+Check("Store gives up on a file another program keeps holding", Throws(() => Store.Save(busy, Map("a", 3))))
+lock.Close()
+Store.DefineProp("Pause", savedPause)
+Check("Store keeps the old file when it gives up", Store.Load(busy).data["a"] = 2 && !FileExist(temp "\busy.tmp.json"))
 Check("Store copies an example on first run", Store.EnsureFromExample(temp "\apps.json", Paths.examples "\apps.json") && FileExist(temp "\apps.json"))
 
 ; ---- Validate, with the shipped files ----

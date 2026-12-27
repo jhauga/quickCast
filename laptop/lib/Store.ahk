@@ -70,12 +70,30 @@ class Store {
             file.Write(text)
             file.Close()
             Json.Parse(FileRead(temp, "UTF-8"))
-            FileMove(temp, path, 1)
+            Store.Replace(temp, path)
         } catch as e {
             try FileDelete(temp)
             throw Error("Could not save " Store.FileName(path) ": " e.Message)
         }
     }
+
+    ; A virus scanner or the search indexer can hold a file for a moment after it is
+    ; written, and Windows then refuses to replace it. Tries for about a second.
+    static Replace(temp, path, tries := 20) {
+        Loop {
+            try {
+                FileMove(temp, path, 1)
+                return
+            } catch as e {
+                if A_Index >= tries
+                    throw e
+                Store.Pause(50)
+            }
+        }
+    }
+
+    ; Windows' own Sleep, so no hotkey or timer can start another save meanwhile.
+    static Pause(ms) => DllCall("Sleep", "UInt", ms)
 
     ; Copies an example file into place if the personal file does not exist yet.
     ; A damaged personal file is never replaced.

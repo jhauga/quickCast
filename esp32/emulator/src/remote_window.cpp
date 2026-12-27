@@ -922,7 +922,10 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 void makeDpiAware() {
   typedef BOOL(WINAPI * SetAware)();
-  SetAware set = reinterpret_cast<SetAware>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"));
+  // Through void (*)(), which g++ 8 and newer accept without -Wcast-function-type.
+  typedef void (*AnyFunction)();
+  AnyFunction found = reinterpret_cast<AnyFunction>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetProcessDPIAware"));
+  SetAware set = reinterpret_cast<SetAware>(found);
   if (set) set();
 }
 

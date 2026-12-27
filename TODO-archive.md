@@ -120,3 +120,14 @@ still be found by name.
 - [x] On-screen remote with the 15 buttons from `keymap.json`, which never takes the
   keyboard focus and sends the keys the Bluetooth remote would send
   - From: Phase 8: Remote Emulator
+- [x] Controls for the power switch, the Bluetooth connection, the battery level and
+  sleep, and a log of every key pressed and released
+  - From: Phase 8: Remote Emulator
+- [x] Tests for the emulated parts, run by `npm test` when a compiler is found
+  - From: Phase 8: Remote Emulator
+- [x] With quickCast running, press every button on the emulated remote: Home pressed
+  and held, mouse mode, presets, bookmark, media keys, sleep and wake
+  - From: Phase 9: Emulator Checks
+- [x] Plain-language guide to trying quickCast without the remote, linked from the
+  README and the website
+  - From: Phase 9: Emulator Checks
