@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { ROOT } from "../tools/lib/config.mjs";
-import { checkFile, headings, slug } from "../tools/check-links.mjs";
+import { checkFile, headings, publishedPaths, slug } from "../tools/check-links.mjs";
 import { check as checkSite, mirrorMarkdown } from "../tools/site.mjs";
 import { SHEET_PATH, expected as expectedSheet, testKeys } from "../tools/cheat-sheet.mjs";
 import { TEST_KEYS } from "../laptop/gui/js/routing.js";
@@ -41,6 +41,14 @@ describe("link checker", () => {
 
   it("ignores links inside code", () => {
     assert.deepEqual(checkFile("docs/c.md", "`[x](missing.md)`\n```\n[y](missing.md)\n```", exists, readFake).errors, []);
+  });
+
+  it("counts only files Git would publish, and their folders", () => {
+    const published = publishedPaths(["README.md", "docs/a.md", "hardware/case/README.md"]);
+    assert.ok(published("hardware/case/") && published("hardware") && published("docs/a.md") && published("."));
+    assert.ok(!published("PLAN.md"));
+    assert.ok(!published("Docs/a.md"));
+    assert.match(checkFile("README.md", "[plan](PLAN.md)", published, readFake).errors[0], /PLAN\.md does not exist/);
   });
 });
 

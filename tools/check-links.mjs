@@ -54,9 +54,20 @@ export function links(text) {
   return found;
 }
 
-function markdownFiles() {
+function gitFiles() {
   const out = execFileSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
-  return [...new Set(out.split("\0").filter((f) => f.endsWith(".md")))];
+  return [...new Set(out.split("\0").filter(Boolean))];
+}
+
+// The files Git would publish and their folders. A file Git ignores, such as a local
+// design note, exists on this laptop but not on GitHub, so a link to it counts as missing.
+export function publishedPaths(files) {
+  const paths = new Set(["."]);
+  for (const file of files) {
+    paths.add(file);
+    for (let dir = posix.dirname(file); dir !== "."; dir = posix.dirname(dir)) paths.add(dir);
+  }
+  return (path) => paths.has(path.replace(/\/+$/, "") || ".");
 }
 
 export function checkFile(file, text, exists = (p) => existsSync(join(ROOT, p)), read = (p) => readFileSync(join(ROOT, p), "utf8")) {
@@ -107,11 +118,13 @@ async function checkExternal(list) {
 }
 
 async function main(argv) {
-  const files = markdownFiles();
+  const all = gitFiles();
+  const exists = publishedPaths(all);
+  const files = all.filter((f) => f.endsWith(".md"));
   const errors = [];
   const external = [];
   for (const file of files) {
-    const result = checkFile(file, readFileSync(join(ROOT, file), "utf8").replace(/\r\n/g, "\n"));
+    const result = checkFile(file, readFileSync(join(ROOT, file), "utf8").replace(/\r\n/g, "\n"), exists);
     errors.push(...result.errors);
     external.push(...result.external);
   }

@@ -50,6 +50,8 @@ Each guide ends with an **If something goes wrong** section for the problems peo
 
 ## Guides
 
+The same guides are on the quickCast website, <https://jhauga.github.io/quickCast/>.
+
 | Guide | For |
 | --- | --- |
 | [docs/index.md](docs/index.md) | What quickCast is and what you need |
@@ -59,7 +61,6 @@ Each guide ends with an **If something goes wrong** section for the problems peo
 | [docs/end-to-end-checklist.md](docs/end-to-end-checklist.md) | One evening of normal use, to prove it all works |
 | [docs/key-map-cheat-sheet.md](docs/key-map-cheat-sheet.md) | What every button does, on one printable page |
 | [docs/developers.md](docs/developers.md) | Technical details, checks and file formats |
-| [PLAN.md](PLAN.md) | The full design and the order of work |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 
 [config/keymap.json](config/keymap.json) lists each button, the key it sends, the pin it uses and what it does.

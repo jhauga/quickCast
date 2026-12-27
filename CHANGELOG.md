@@ -2,6 +2,22 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.6.3] - 2026-12-27
+
+### Added
+
+- The website, <https://jhauga.github.io/quickCast/>, published by GitHub Pages from `docs/` on `main`, and linked from the README.
+- The first CI run's results under **Checks** in `docs/developers.md`.
+
+### Changed
+
+- `npm run check:links` counts only files Git would publish, and their folders, so a link to an ignored file fails on the laptop as it does on GitHub. Paths are matched with their exact capitals, as GitHub Pages matches them.
+- The design notes in `PLAN.md` are no longer part of the repository. The README no longer links to them, and `docs/developers.md` says where comments that name a section of them point.
+
+### Fixed
+
+- The Windows CI job downloads AutoHotkey 2.0.35 from its GitHub release, which matches the same pinned SHA-256. `autohotkey.com` answered CI runners with a browser check page instead of the file.
+
 ## [1.0.0-alpha.0.6.2] - 2026-12-27
 
 ### Added

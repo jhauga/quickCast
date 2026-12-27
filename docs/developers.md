@@ -1,6 +1,6 @@
 # quickCast for developers
 
-Technical details for working on quickCast. The design and its reasons are in `PLAN.md` at the top of the repository.
+Technical details for working on quickCast. Comments that name a `PLAN.md` section refer to the design notes, which are kept out of the published repository.
 
 ## Repository layout
 
@@ -43,13 +43,15 @@ npm run check
 | `npm run brand` | Exports the brand SVG files to PNG and ICO |
 | `npm run generate:cheat-sheet` | Rewrites `docs/key-map-cheat-sheet.md` from `keymap.json`, `programs.json` and the test keys in `laptop/lib/Keys.ahk` |
 | `npm run site` | Rewrites the website's copies of the hardware and firmware guides in `docs/hardware/` and `docs/esp32/` |
-| `npm run check:links` | Checks every link in the repository's Markdown files, including `#section` anchors. Links in `docs/` must stay inside `docs/` |
+| `npm run check:links` | Checks every link in the repository's Markdown files, including `#section` anchors. A link must point to a file Git would publish, so a link to an ignored file fails here as it would on GitHub. Links in `docs/` must stay inside `docs/` |
 | `npm run check:links:external` | Also fetches every web address. npmjs.com answers 403 to automated requests, so its link always shows as a problem |
 | `npm run test:host` | Compiles and runs `tests/host/` with `g++` or `clang++`, including PlatformIO's MinGW compiler if it is installed |
 | `npm run firmware` | Builds the remote's firmware. Needs PlatformIO Core on PATH |
 | `npm run emulator` | Builds the remote emulator into `.tmp/emulator/` and opens the on-screen remote. `npm run emulator:build` only builds it. Needs `g++` or `clang++`, found as for `npm run test:host` |
 
-The CI workflow in `.github/workflows/checks.yml` also runs `tests/host/` with `g++`, builds both firmware environments with PlatformIO 6.2.0, builds this website with Jekyll, and runs `npm test` on Windows with AutoHotkey 2.0.35, downloaded and checked against its SHA-256.
+The CI workflow in `.github/workflows/checks.yml` also runs `tests/host/` with `g++`, builds both firmware environments with PlatformIO 6.2.0, builds this website with Jekyll, and runs `npm test` on Windows with AutoHotkey 2.0.35, downloaded and checked against its SHA-256. The download comes from AutoHotkey's GitHub release, because `autohotkey.com` answers CI runners with a browser check page instead of the file.
+
+The first CI run, on 2026-12-27, built both firmware environments (the remote at 18.9% of RAM and 47.1% of flash, as on a laptop), passed `tests/host/` with `g++`, built the website, and passed `npm test` on Node.js 22 and 24, with the emulated board built and tested on Linux. The case's STL files matched the design byte for byte on Linux. `npm run check` failed on one link to a file Git ignores, and the Windows job stopped at the AutoHotkey download. Both are fixed, and the Windows job has not run since.
 
 ## The key map
 
@@ -215,7 +217,7 @@ TODO: print the case and test-fit the parts. Some sizes in `PARAMS` are first gu
 
 GitHub Pages publishes `docs/` only. The hardware and firmware guides live elsewhere, so `tools/site.mjs` copies them into `docs/hardware/` and `docs/esp32/` at the same relative paths, with links back into `docs/` adjusted and links to unpublished files turned into plain text. Edit the originals, never the copies, then run `npm run site`. `npm run check` fails if a copy is out of date.
 
-The repository is <https://github.com/jhauga/quickCast>. To publish the website once `main` is pushed: on GitHub, open the repository's **Settings**, **Pages**, choose **Deploy from a branch**, then branch `main` and folder `/docs`. The website then appears at <https://jhauga.github.io/quickCast/>. The CI job **Website builds** already builds `docs/` with the same Jekyll setup on every push.
+The repository is <https://github.com/jhauga/quickCast>, and the website is <https://jhauga.github.io/quickCast/>. GitHub Pages deploys it from branch `main`, folder `/docs` (the repository's **Settings**, **Pages**, **Deploy from a branch**), on every push to `main`. The CI job **Website builds** builds `docs/` with the same Jekyll setup, so a broken page fails a pull request before it is published.
 
 ## Firmware
 

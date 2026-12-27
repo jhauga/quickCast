@@ -2,15 +2,16 @@
 
 ## Current
 
-- [x] Record the owner's answers to decisions 3 and 7 in the decisions file
-  - From: Phase 10: Owner Decisions, Second Round
-- [x] A second board for the breadboards, so the remote keeps the thin case: the
-  parts list with every price and stock checked and dated, `PLAN.md`, and the
-  breadboard and build guides
-  - From: Phase 10: Owner Decisions, Second Round
-- [x] Create the public GitHub repository `quickCast` and add it as `origin`, without
-  pushing, and fill in the project page address in the guides and `package.json`
-  - From: Phase 10: Owner Decisions, Second Round
+- [x] Push the owner's first commit to `origin` and turn on GitHub Pages for `/docs`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Make the link check count only files Git would publish, and drop the README's
+  link to the unpublished `PLAN.md`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Download AutoHotkey in the Windows CI job from its GitHub release, checked
+  against the same SHA-256
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Record the first CI run's results in `docs/developers.md`
+  - From: Phase 11: Publishing and the First CI Run
 
 ## Phase 0: Casting Test
 
@@ -108,12 +109,6 @@ no further version update.
   - Written and builds: `esp32/src/first-test/`
   - Waiting for the owner: run it as `esp32/README.md` describes, with
     `tools/firmware/key-viewer.ahk`
-- [ ] Check: host-side tests for debounce and key map pass, and the firmware builds in
-  CI
-  - Passed 2026-12-26 on the owner's laptop: `tests/host/` with MinGW g++ 5.1
-    (`keymap.h` and 40 firmware logic checks), and both PlatformIO environments
-  - Waiting: the first CI run. The repository was created on 2026-12-27 and runs CI
-    once the owner commits and `main` is pushed
 - [ ] Owner: test each pin by touching a wire from it to GND, then reconnect after
   sleep and after a laptop restart. Record the reconnect delay, and whether a button
   press wakes the laptop from sleep
@@ -140,13 +135,7 @@ is a patch version update, applied on 2026-12-26 from `1.0.0-alpha.0.3.0` to
 The printable cheat sheet, starting with Windows, plain-language guides, working links
 and the live website. Its minor version update was applied on 2026-12-26, from
 `1.0.0-alpha.0.3.1` to `1.0.0-alpha.0.4.0`. Four of its items were queued into
-`## Current` on 2026-12-26. Publishing waits for the owner's approval.
-
-- [ ] GitHub Pages is live, once the owner approves
-  - Approved in decision 3. The public repository `jhauga/quickCast` was created on
-    2026-12-27, empty, and is the `origin` remote
-  - Waiting for the owner: the first commit. Then `main` is pushed and Pages is
-    turned on for `/docs`, the one setting `docs/developers.md` gives under **Website**
+`## Current` on 2026-12-26. The website went live on 2026-12-27, in Phase 11.
 
 ## Phase 7: Owner Decisions
 
@@ -182,25 +171,24 @@ adds the repository's address, so it is a patch version update, from
 `1.0.0-alpha.0.6.1` to `1.0.0-alpha.0.6.2`. All three items were queued into
 `## Current` on 2026-12-27.
 
+## Phase 11: Publishing and the First CI Run
+
+Pushing the owner's first commit, turning on the website, and fixing what the first CI
+run found. The work fixes a check and the CI workflow and publishes what exists, so it
+is a patch version update, from `1.0.0-alpha.0.6.2` to `1.0.0-alpha.0.6.3`. Four items
+were queued into `## Current` on 2026-12-27. The Windows job's rerun waits for the
+owner to commit the fix.
+
+- [ ] Check: the Windows CI job installs AutoHotkey and passes `npm test`
+  - Run locally 2026-12-27: the changed install step downloads the GitHub release,
+    matches the pinned SHA-256 and unpacks AutoHotkey 2.0.35
+  - Waiting for the owner: commit the staged fix. The next run pushes `main` and
+    checks the CI run
+
 ## Complete
 
-> 38 earlier items in `TODO-archive.md`, newest last.
+> 43 earlier items in `TODO-archive.md`, newest last.
 
-- [x] Leave the Perma-Proto off the parts to buy, and list the breadboard parts with
-  prices and stock checked and dated
-  - From: Phase 7: Owner Decisions
-- [x] Breadboard drawing and wire table in `hardware/breadboard.md`, generated from
-  `keymap.json` and the board file
-  - From: Phase 7: Owner Decisions
-- [x] Check the breadboard layout in `npm run check`: every wire reaches, nothing
-  overlaps, and each button joins only its own pin to `GND`
-  - From: Phase 7: Owner Decisions
-- [x] Build the unchanged `esp32/src/remote/main.cpp` for Windows against an emulated
-  board, buttons, Bluetooth keyboard, battery monitor and deep sleep
-  - From: Phase 8: Remote Emulator
-- [x] On-screen remote with the 15 buttons from `keymap.json`, which never takes the
-  keyboard focus and sends the keys the Bluetooth remote would send
-  - From: Phase 8: Remote Emulator
 - [x] Controls for the power switch, the Bluetooth connection, the battery level and
   sleep, and a log of every key pressed and released
   - From: Phase 8: Remote Emulator
@@ -214,3 +202,25 @@ adds the repository's address, so it is a patch version update, from
   - From: Phase 9: Emulator Checks
 - [x] Record the results in `docs/developers.md`, and list every remaining `TODO:`
   - From: Phase 9: Emulator Checks
+- [x] Record the owner's answers to decisions 3 and 7 in the decisions file
+  - From: Phase 10: Owner Decisions, Second Round
+- [x] A second board for the breadboards, so the remote keeps the thin case: the
+  parts list with every price and stock checked and dated, `PLAN.md`, and the
+  breadboard and build guides
+  - From: Phase 10: Owner Decisions, Second Round
+- [x] Create the public GitHub repository `quickCast` and add it as `origin`, without
+  pushing, and fill in the project page address in the guides and `package.json`
+  - From: Phase 10: Owner Decisions, Second Round
+- [x] Check: host-side tests for debounce and key map pass, and the firmware builds in
+  CI
+  - Passed 2026-12-26 on the owner's laptop: `tests/host/` with MinGW g++ 5.1
+    (`keymap.h` and 40 firmware logic checks), and both PlatformIO environments
+  - Passed 2026-12-27 in the first CI run: `tests/host/` with `g++` on Linux, and
+    both PlatformIO environments
+  - From: Phase 4: Firmware
+- [x] GitHub Pages is live, once the owner approves
+  - Approved in decision 3. The public repository `jhauga/quickCast` was created on
+    2026-12-27, empty, and is the `origin` remote
+  - Done 2026-12-27: `main` pushed after the owner's first commit, and Pages turned on
+    for `/docs`. The website answers at <https://jhauga.github.io/quickCast/>
+  - From: Phase 6: Polish

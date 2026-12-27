@@ -105,3 +105,18 @@ still be found by name.
 - [x] Follow the default browser Windows reports, Chrome on this laptop, in `PLAN.md`
   and the laptop guide, with install links for the Advanced Profanity Filter
   - From: Phase 7: Owner Decisions
+- [x] Leave the Perma-Proto off the parts to buy, and list the breadboard parts with
+  prices and stock checked and dated
+  - From: Phase 7: Owner Decisions
+- [x] Breadboard drawing and wire table in `hardware/breadboard.md`, generated from
+  `keymap.json` and the board file
+  - From: Phase 7: Owner Decisions
+- [x] Check the breadboard layout in `npm run check`: every wire reaches, nothing
+  overlaps, and each button joins only its own pin to `GND`
+  - From: Phase 7: Owner Decisions
+- [x] Build the unchanged `esp32/src/remote/main.cpp` for Windows against an emulated
+  board, buttons, Bluetooth keyboard, battery monitor and deep sleep
+  - From: Phase 8: Remote Emulator
+- [x] On-screen remote with the 15 buttons from `keymap.json`, which never takes the
+  keyboard focus and sends the keys the Bluetooth remote would send
+  - From: Phase 8: Remote Emulator
