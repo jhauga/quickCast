@@ -21,6 +21,7 @@ export const MIRRORED = [
   "hardware/case/README.md",
   "hardware/case/preview-tray.png",
   "hardware/case/preview-lid.png",
+  "hardware/case/preview-test-piece.png",
   "hardware/wokwi/README.md",
   "esp32/README.md",
   "esp32/emulator/README.md",

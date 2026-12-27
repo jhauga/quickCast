@@ -77,11 +77,17 @@ export const STEP_TYPES = [
   { do: "openPage", label: "Open a page", needs: "url" },
   { do: "waitForWindow", label: "Wait for a window", needs: "title" },
   { do: "fullScreen", label: "Full screen" },
+  { do: "fullScreen", label: "Full screen, pressing a key first", needs: "key" },
+  { do: "runBookmarklet", label: "Run the filter bookmarklet" },
+  { do: "savePlayBookmark", label: "Save the page as the play bookmark" },
   { do: "checkSubtitles", label: "Check subtitles" },
   { do: "pressKey", label: "Press a key", needs: "key" },
   { do: "showMessage", label: "Show a message", needs: "text" },
   { do: "disconnectTv", label: "Disconnect the TV" },
 ];
+
+// The bookmark the Play bookmark preset opens, and Preset 2 replaces.
+export const PLAY_BOOKMARK = "playBookmark";
 
 export const PICK_KEYS = ["Space", "Enter", "Escape", "f", "m", "Up", "Down", "Left", "Right", "Tab"];
 
@@ -100,7 +106,11 @@ export function stepText(step, { apps = [], bookmarks = [] } = {}) {
     case "waitForWindow":
       return `Wait for ${step.titleContains ?? step.exe}`;
     case "fullScreen":
-      return "Full screen";
+      return step.key ? `Full screen, pressing ${step.key}` : "Full screen";
+    case "runBookmarklet":
+      return "Run the filter bookmarklet";
+    case "savePlayBookmark":
+      return "Save the page as the play bookmark";
     case "checkSubtitles":
       return "Check subtitles";
     case "pressKey": {

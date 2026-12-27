@@ -182,11 +182,13 @@ events.Length := 0
 original := Keys.GetOwnPropDesc("ModifierHeld")
 Keys.DefineProp("ModifierHeld", { call: (*) => true })
 Keys.Down("preset2"), Keys.Up("preset2")
-Keys.DefineProp("ModifierHeld", original)
 Check("F23 with Windows + Shift held (a Copilot key) does nothing", events.Length = 0, Json.Stringify(events, ""))
+; Stubbed, not read from the keyboard, so a key pressed on this laptop during the run cannot change the result.
+Keys.DefineProp("ModifierHeld", { call: (*) => false })
 Keys.Down("preset2"), Keys.Up("preset2")
+Keys.DefineProp("ModifierHeld", original)
 Check("F23 alone still runs Preset 2", events.Length = 2 && events[1] = "preset2:down", Json.Stringify(events, ""))
-events.RemoveAt(1, events.Length)
+events.Length := 0
 source := FileRead(Paths.laptop "\lib\Keys.ahk")
 Check("remote hotkeys have no * prefix", InStr(source, 'Hotkey("$" key,') && !InStr(source, 'Hotkey("*'))
 
@@ -222,6 +224,92 @@ Check("bookmark titles lose line breaks", Library.CleanText("  Example`n  Show  
 Config.bookmarks := []
 Check("new bookmark ids are allowed ids", Validate.IsId(Library.NewId()))
 
+; ---- Telling screens apart, with made-up screens ----
+; The addresses are from 00:00:5E:00:53:00 to FF, kept for documentation (RFC 7042).
+builtIn := { vot: 0x80000000, parent: "PCI\VEN_1002&DEV_0001\4&1&0&0041" }
+hdmi := { vot: 5, parent: "PCI\VEN_1002&DEV_0001\4&1&0&0041" }
+livingRoom := "SWD\WiFiDirect\00:00:5E:00:53:01#Miracast"
+bedroom := "SWD\WiFiDirect\00:00:5E:00:53:02#Miracast"
+wireless := { vot: 16, parent: livingRoom }
+st := WindowsOs.Classify([builtIn])
+Check("the built-in screen alone is no TV", !st.cast && !st.cable && st.internal && st.count = 1)
+st := WindowsOs.Classify([builtIn, wireless])
+Check("a screen under a Miracast device is casting, with a value other than 15", st.cast && !st.cable && st.castVot = 16 && st.castTv == livingRoom)
+st := WindowsOs.Classify([builtIn, { vot: 0xFFFFFFFF, parent: livingRoom }])
+Check("a screen under a Miracast device is casting, even with the value for other", st.cast && !st.cable && st.count = 2)
+st := WindowsOs.Classify([builtIn, { vot: 15, parent: "" }])
+Check("the value 15 alone still means casting", st.cast && !st.cable && st.castVot = 15 && st.castTv = "")
+st := WindowsOs.Classify([builtIn, hdmi])
+Check("HDMI is a cable, not casting", st.cable && !st.cast && st.castTv = "")
+st := WindowsOs.Classify([builtIn, hdmi, wireless])
+Check("HDMI and casting at once are both seen", st.cable && st.cast && st.internal && st.count = 3 && st.castTv == livingRoom)
+st := WindowsOs.Classify([builtIn, { vot: 5, parent: "SWD\WiFiDirect\00:00:5E:00:53:01" }])
+Check("only the #Miracast device counts, not the Wi-Fi Direct device above it", st.cable && !st.cast)
+Check("screens that cannot be read are reported", !WindowsOs.Classify([], false).readable)
+
+tvs := [{ name: "Bedroom TV", id: bedroom, arrival: 134000000000000000 }
+    , { name: 'Living Room 55" TV', id: livingRoom, arrival: 134100000000000000 }]
+Check("of two known TVs, the one whose screen appeared last is chosen", WindowsOs.NewestTv(tvs) == 'Living Room 55" TV')
+tvs[1].arrival := 134200000000000000
+Check("the other TV is chosen once its screen appeared last", WindowsOs.NewestTv(tvs) == "Bedroom TV")
+Check("no known TV gives no name", WindowsOs.NewestTv([]) = "")
+
+; ---- Noting and reconnecting the TV, with made-up screens ----
+Paths.config := temp "\config"
+DirCreate(Paths.config)
+Config.settings := Store.Load(Paths.examples "\settings.json").data
+names := Map(livingRoom, 'Living Room 55" TV', bedroom, "Bedroom TV")
+screensNow := [builtIn]
+chosen := []
+stubs := Map()
+for name in ["TvName", "ReadConnectedSinkName", "DisplayState", "NewestKnownTv", "ConnectByName", "OpenCastPanel", "CloseCastPanel"]
+    stubs[name] := Os.GetOwnPropDesc(name)
+Os.DefineProp("TvName", { call: (cls, id) => names.Get(id, "") })
+Os.DefineProp("ReadConnectedSinkName", { call: (*) => "Cast Panel TV" })
+Os.DefineProp("DisplayState", { call: (*) => WindowsOs.Classify(screensNow) })
+Os.DefineProp("NewestKnownTv", { call: (*) => "Bedroom TV" })
+Os.DefineProp("ConnectByName", { call: (cls, name, ms) => (chosen.Push(name)
+    , screensNow.Push({ vot: 16, parent: name == "Bedroom TV" ? bedroom : livingRoom }), { ok: true, why: "" }) })
+Os.DefineProp("OpenCastPanel", { call: (*) => 0 })
+panelCloses := []
+Os.DefineProp("CloseCastPanel", { call: (*) => panelCloses.Push(1) })
+
+Tv.state := WindowsOs.Classify([builtIn])
+Tv.Update(WindowsOs.Classify([builtIn, wireless]))
+Check("a TV connected by hand is noted by its device name", Tv.LastName() == 'Living Room 55" TV'
+    && Store.Load(Paths.config "\settings.json").data["lastTv"]["name"] == 'Living Room 55" TV')
+Check("the value the TV reports is logged", InStr(FileRead(Paths.log, "UTF-8"), "reporting VideoOutputTechnology 16, under a Miracast device"))
+Tv.Update(WindowsOs.Classify([builtIn]))
+Tv.Update(WindowsOs.Classify([builtIn, { vot: 15, parent: "" }]))
+Check("with no Miracast device, the name comes from the Cast panel", Tv.LastName() == "Cast Panel TV")
+Tv.Update(WindowsOs.Classify([builtIn]))
+
+Config.settings["lastTv"] := Json.Null
+ok := Tv.Connect()
+Check("Home with no TV noted connects to the TV this laptop cast to last", ok && chosen.Length = 1 && chosen[1] == "Bedroom TV"
+    && Tv.LastName() == "Bedroom TV", Json.Stringify(chosen, ""))
+screensNow := [builtIn], chosen.Length := 0
+Tv.Update(WindowsOs.Classify(screensNow))
+Tv.Remember('Living Room 55" TV')
+ok := Tv.Connect()
+Check("Home with a TV noted connects to that TV", ok && chosen.Length = 1 && chosen[1] == 'Living Room 55" TV')
+screensNow := [builtIn], chosen.Length := 0
+Tv.Update(WindowsOs.Classify(screensNow))
+Config.settings["lastTv"] := Json.Null
+Os.DefineProp("NewestKnownTv", { call: (*) => "" })
+ok := Tv.Connect()
+Check("with no TV noted or known, Home opens the Cast panel to choose", !ok && chosen.Length = 0
+    && Tv.phase = "failed" && Tv.detail = "The Cast panel did not open")
+Os.DefineProp("ConnectByName", { call: (cls, name, ms) => { ok: false, why: '"' name '" did not appear in the Cast panel' } })
+Tv.Remember("Bedroom TV")
+panelCloses := []
+ok := Tv.Connect()
+Check("a TV that is not found leaves the Cast panel closed, so the remote reaches the choices", !ok && panelCloses.Length = 1
+    && Tv.phase = "failed" && Tv.detail == '"Bedroom TV" did not appear in the Cast panel', panelCloses.Length " closes, " Tv.detail)
+for name, desc in stubs
+    Os.DefineProp(name, desc)
+Paths.config := Paths.root "\config"
+
 ; ---- Opening things ----
 Check("only http and https pages open", !Opener.OpenUrl("file:///C:/Windows/System32/cmd.exe").ok)
 Setup.nodePath := ""
@@ -239,6 +327,49 @@ if Setup.FindNode().found && FileExist(Paths.toExplorerCli) {
 } else {
     FileAppend("# skipped the to-explorer checks: Node.js or to-explorer is missing`n", "*", "UTF-8")
 }
+
+; ---- The play bookmark and the filter bookmarklet ----
+Check("runBookmarklet is an allowed step", Validate.StepProblem(Map("do", "runBookmarklet", "timeoutSeconds", 45)) = "")
+Check("savePlayBookmark is an allowed step", Validate.StepProblem(Map("do", "savePlayBookmark")) = "")
+Check("runBookmarklet takes no address", Validate.StepProblem(Map("do", "runBookmarklet", "url", "javascript:alert(1)")) != "")
+Check("full screen can press a key first", Validate.StepProblem(Map("do", "fullScreen", "key", "f")) = "")
+Check("full screen cannot press the Windows key", Validate.StepProblem(Map("do", "fullScreen", "key", "LWin")) != "")
+Check("the example presets use the new steps", !Validate.Presets(Store.Load(Paths.examples "\presets.json").data).Length)
+
+Check("a bookmarklet must start with javascript:", Bookmarklet.Problem("alert(1)") != "" && Bookmarklet.Problem("JavaScript:alert(1)") != "")
+Check("a bookmarklet must be one line", Bookmarklet.Problem("javascript:a()`nb()") != "")
+Check("a one-line javascript: bookmarklet passes", Bookmarklet.Problem("javascript:(function(){})();") = "")
+Check("the example bookmarklet passes", Bookmarklet.Problem(FileRead(Paths.examples "\bookmarklet.txt", "UTF-8-RAW")) = "")
+Check("the filter's badge is recognised open and folded", Bookmarklet.IsBadge("Profanity filter on")
+    && Bookmarklet.IsBadge("Fold the profanity filter, muted 0 times") && Bookmarklet.IsBadge("Open the profanity filter, muted 1 time"))
+Check("other text is not the badge", !Bookmarklet.IsBadge("Profanity filter off") && !Bookmarklet.IsBadge("Fold the profanity filter")
+    && !Bookmarklet.IsBadge("profanity filter on"))
+
+Paths.config := temp "\play"
+DirCreate(Paths.config)
+Check("a missing config\bookmarklet.txt is reported", !Bookmarklet.Load().ok && InStr(Bookmarklet.Load().why, "no config\bookmarklet.txt"))
+FileAppend("javascript:alert(%27Example%27);", Paths.config "\bookmarklet.txt", "UTF-8-RAW")
+Check("the bookmarklet is passed on exactly as the file holds it", Bookmarklet.Load().ok && Bookmarklet.Load().text == "javascript:alert(%27Example%27);")
+
+Config.bookmarks := [Map("id", "other", "title", "Example Movie", "url", "https://www.example.com/watch/67890", "savedAt", "2026-01-01T20:00:00Z")]
+Check("a new play bookmark is saved first", Library.SetPlay("Example Show", "https://www.example.com/watch/12345") = ""
+    && Config.bookmarks[1]["id"] == "playBookmark" && Config.bookmarks.Length = 2)
+Library.SetPlay("Example Show, Episode 2", "https://www.example.com/watch/12346")
+saved := Store.Load(Paths.config "\bookmarks.json").data["bookmarks"]
+Check("a play bookmark is replaced in its place", saved.Length = 2 && saved[1]["url"] == "https://www.example.com/watch/12346"
+    && saved[1]["title"] == "Example Show, Episode 2" && saved[2]["id"] == "other")
+Check("a javascript: address cannot be the play bookmark", Library.SetPlay("x", "javascript:alert(1)") != ""
+    && Config.FindById(Config.bookmarks, "playBookmark")["url"] == "https://www.example.com/watch/12346")
+savedBrowser := Opener.browser
+Opener.browser := { progId: "", exe: "", exeName: "example-browser.exe" }
+result := Presets.SavePlayBookmark()
+Check("Preset 2 changes nothing when the browser is not in front", !result.ok && InStr(result.why, "not in front")
+    && Config.FindById(Config.bookmarks, "playBookmark")["url"] == "https://www.example.com/watch/12346", result.why)
+Opener.browser := savedBrowser
+Check("the screen may set the play bookmark to an https address", Bridge.Check(Map("type", "setPlayBookmarkUrl", "url", "https://www.example.com/watch/1")) = "")
+Check("the screen may not set the play bookmark to a javascript: address", Bridge.Check(Map("type", "setPlayBookmarkUrl", "url", "javascript:alert(1)")) != "")
+Check("the screen may copy another bookmark into the play bookmark", Bridge.Check(Map("type", "setPlayBookmarkFrom", "id", "other")) = "")
+Paths.config := Paths.root "\config"
 
 ; ---- Start with Windows ----
 Startup.folder := temp

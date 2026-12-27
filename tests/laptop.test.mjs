@@ -81,7 +81,10 @@ function findAutoHotkey() {
 describe("AutoHotkey host", () => {
   const ahk = findAutoHotkey();
   const skip = !ahk && "AutoHotkey v2 is not installed";
-  const runAhk = (args, timeout = 120000) => spawnSync(ahk, ["/ErrorStdOut", ...args], { cwd: ROOT, encoding: "utf8", timeout });
+  const windowSkip = skip || (process.env.QUICKCAST_SELF_TEST === "0" && "QUICKCAST_SELF_TEST=0");
+  // The host's own log, WebView2 profile and pictures go here, not to quickCast's real data folder.
+  const env = { ...process.env, LOCALAPPDATA: join(ROOT, ".tmp", "host-test") };
+  const runAhk = (args, timeout = 120000) => spawnSync(ahk, ["/ErrorStdOut", ...args], { cwd: ROOT, encoding: "utf8", timeout, env });
 
   it("loads without errors", { skip }, () => {
     const result = runAhk(["/Validate", join(ROOT, "laptop", "quickCast.ahk")]);
@@ -95,10 +98,20 @@ describe("AutoHotkey host", () => {
     assert.equal(result.status, 0, result.stdout.slice(-500));
   });
 
-  // Shows a small window for a few seconds. Set QUICKCAST_SELF_TEST=0 to skip it.
-  it("passes the screen self-test inside the real host", { skip: skip || (process.env.QUICKCAST_SELF_TEST === "0" && "QUICKCAST_SELF_TEST=0") }, () => {
+  // These two show a small window for a few seconds. Set QUICKCAST_SELF_TEST=0 to skip them.
+  it("passes the screen self-test inside the real host", { skip: windowSkip }, () => {
     const result = runAhk([join(ROOT, "laptop", "quickCast.ahk"), "--self-test"], 90000);
     assert.match(result.stdout, /self-test: screen passed, [3-9] bad messages ignored/, result.stdout.slice(0, 2000));
+    assert.equal(result.status, 0);
+  });
+
+  // Copies the window from the screen after it opens, and after it is hidden and opened again.
+  // The pictures stay in .tmp/host-test/quickCast/.
+  it("draws the screen each time the window opens", { skip: windowSkip }, () => {
+    const result = runAhk([join(ROOT, "laptop", "quickCast.ahk"), "--screen-test"], 90000);
+    assert.match(result.stdout, /screen-test: picture 1 has \d+ colors/, result.stdout);
+    assert.match(result.stdout, /screen-test: picture 2 has \d+ colors/, result.stdout);
+    assert.match(result.stdout, /screen-test: passed/, result.stdout);
     assert.equal(result.status, 0);
   });
 });

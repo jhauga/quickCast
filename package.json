@@ -1,6 +1,6 @@
 {
   "name": "quickcast",
-  "version": "1.0.0-alpha.0.6.4",
+  "version": "1.0.0-alpha.0.9.0",
   "private": true,
   "description": "Connect a laptop to a TV with one button on a remote you build yourself.",
   "license": "MIT",
@@ -47,9 +47,8 @@
     "to-explorer": "^1.1.0"
   },
   "devDependencies": {
-    "@jscad/modeling": "^2.13.0",
-    "@jscad/stl-serializer": "^2.1.23",
     "@resvg/resvg-js": "^2.6.2",
-    "ajv": "^8.21.0"
+    "ajv": "^8.21.0",
+    "manifold-3d": "^4.0.0"
   }
 }

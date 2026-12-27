@@ -5,12 +5,12 @@ Small scripts used to find out how Windows behaves before the laptop program rel
 | Script | What it does | Changes anything |
 | --- | --- | --- |
 | `cast-panel.ahk` | Opens the Cast panel, lists what UI Automation sees in it, then closes it | No, unless asked to connect or disconnect |
-| `display-state.ps1` | Lists each screen's connection type and name, and display-related devices | No |
+| `display-state.ps1` | Lists each screen's connection type and the device above it, the TVs this laptop has cast to, and display-related devices | No |
 | `read-browser.ps1` | Opens a throwaway browser window, reads its address and title normally and in full screen, then closes it | No. It uses its own temporary profile |
 
 ## Checks that need the TV
 
-Run these with the TV on and record what they print in `docs/developers.md`.
+Run these with the TV on and record the results in `docs/developers.md`.
 
 1. **List the Cast panel.** With the TV switched on:
 
@@ -35,7 +35,7 @@ Run these with the TV on and record what they print in `docs/developers.md`.
    powershell -NoProfile -ExecutionPolicy Bypass -File tools\spikes\display-state.ps1
    ```
 
-   Casting is expected to show value 15 and HDMI value 5.
+   HDMI is expected to show value 5. While casting, the TV's screen has a parent ending in `#Miracast`, which is what quickCast goes by. Note the value it shows, because it may not be 15.
 
 4. **Disconnect without a mouse.** While casting:
 
@@ -48,3 +48,5 @@ Run these with the TV on and record what they print in `docs/developers.md`.
    The TV should stop showing the laptop.
 
 Repeat step 3 after connecting by hand with `Windows key + K`, and note whether the Cast panel item shows the word `Connected`.
+
+The output names the TV and shows its network address, so keep it off GitHub. Record only the values and what worked.

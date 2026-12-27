@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "quickCast presets",
-  "description": "Step lists run by the Preset buttons. Only the steps below exist. If a step fails or runs past its time limit, the preset stops and says which step failed.",
+  "description": "Step lists run by the Preset buttons. Only the steps below exist. If a step fails or runs past its time limit, the preset stops and says which step failed. runBookmarklet runs config/bookmarklet.txt on the page in the default browser, once per page. savePlayBookmark makes the page in front the bookmark with the id playBookmark.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -183,11 +183,31 @@
           "type": "object",
           "properties": {
             "do": {
+              "const": "fullScreen"
+            },
+            "key": {
+              "description": "A key pressed in the page first, such as f in a video player. If the window is not full screen after it, F11 is pressed.",
+              "$ref": "actions.schema.json#/definitions/keyName"
+            },
+            "timeoutSeconds": {
+              "$ref": "#/definitions/timeoutSeconds"
+            }
+          },
+          "required": [
+            "do"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "do": {
               "enum": [
-                "fullScreen",
                 "checkSubtitles",
                 "connectTv",
-                "disconnectTv"
+                "disconnectTv",
+                "runBookmarklet",
+                "savePlayBookmark"
               ]
             },
             "timeoutSeconds": {

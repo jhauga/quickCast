@@ -44,7 +44,7 @@ The panel under the controls names the last button, the key it sends, and what q
 | `--firmware <file>` | Uses another build of the board's program |
 | `--list` | Prints each button's GPIO, place, Windows key and whether it wakes the remote, then exits |
 
-Script steps: `wait <ms>`, `press <id>`, `release <id>`, `tap <id> [ms]`, `hold <id> <ms>`, `power on|off`, `link on|off`, `battery <percent>`, `skip <ms>`, `keys on|off`, `screenshot <file.bmp>` for this window, `capture <title> <file.bmp>` for another window found by its exact title, and `quit`. A capture of quickCast's screen shows only its background, because Windows does not copy what WebView2 draws. A line starting with `#` is a comment. Button ids are the `id` values in `keymap.json`.
+Script steps: `wait <ms>`, `press <id>`, `release <id>`, `tap <id> [ms]`, `hold <id> <ms>`, `power on|off`, `link on|off`, `battery <percent>`, `skip <ms>`, `keys on|off`, `screenshot <file.bmp>` for this window, `capture <title> <file.bmp>` for another window found by its exact title, and `quit`. A capture of quickCast's screen includes what WebView2 draws, since quickCast 1.0.0-alpha.0.6.5. Before that, it showed only the background, because quickCast never told WebView2 its window was showing. A line starting with `#` is a comment. Button ids are the `id` values in `keymap.json`.
 
 ## What is real and what is pretend
 

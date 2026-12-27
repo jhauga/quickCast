@@ -128,11 +128,26 @@ class Video {
             SendInput("{F11}")
     }
 
-    static EnterFullScreen(timeoutMs) {
+    ; With a key, such as f for a video player, the page gets the keyboard and the key goes
+    ; to it. If the window is not full screen after that, or with no key, F11 is pressed.
+    ; Keys go only to the window that was in front when the step began.
+    static EnterFullScreen(timeoutMs, key := "") {
         hwnd := WinExist("A")
         if Video.IsFullScreen(hwnd)
             return true
-        SendInput("{F11}")
+        deadline := A_TickCount + timeoutMs
+        if key != "" {
+            try UIA.ElementFromHandle(hwnd).FindElement({ Type: "Document" }).SetFocus()
+            ControlSend(Actions.KeyString(key, []), , "ahk_id " hwnd)
+            if Video.WaitFullScreen(hwnd, Min(3000, timeoutMs))
+                return true
+            Log.Write("full screen: " key " did not do it, so F11 is pressed")
+        }
+        ControlSend("{F11}", , "ahk_id " hwnd)
+        return Video.WaitFullScreen(hwnd, Max(deadline - A_TickCount, 1000))
+    }
+
+    static WaitFullScreen(hwnd, timeoutMs) {
         deadline := A_TickCount + timeoutMs
         while A_TickCount < deadline {
             Sleep(200)

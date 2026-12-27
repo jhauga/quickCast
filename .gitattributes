@@ -9,6 +9,7 @@
 *.stl binary
 *.3mf binary
 *.dll binary
+*.gcode binary
 
 # Files from other authors stay byte for byte as pinned in laptop/vendor/vendor.json.
 laptop/vendor/** -text

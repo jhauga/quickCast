@@ -27,7 +27,7 @@ npm run check
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Runs every `tests/*.test.mjs` file. With AutoHotkey v2 installed, this also runs `tests/ahk/run.ahk` and the host self-test, which shows a small window for a few seconds. Set `QUICKCAST_SELF_TEST=0` to skip the window |
+| `npm test` | Runs every `tests/*.test.mjs` file. With AutoHotkey v2 installed, this also runs `tests/ahk/run.ahk`, the host self-test and the screen test, which show a small window for a few seconds. Their log, WebView2 profile and pictures go to `.tmp/host-test/`. Set `QUICKCAST_SELF_TEST=0` to skip the window |
 | `npm run check` | Runs the config, `keymap.h`, hardware, case, cheat sheet, website copies, links, text and screen checks in order |
 | `npm run check:config` | Checks `keymap.json`, `programs.json`, the examples, and any personal files in `config/` |
 | `npm run check:keymap-header` | Fails if `esp32/include/keymap.h` does not match `keymap.json` |
@@ -35,9 +35,9 @@ npm run check
 | `npm run check:screen` | Runs the screen's self-test in a headless Chrome or Edge: all 15 buttons and OK on every item, on every screen. Skipped if neither browser is found |
 | `npm run screenshots` | Saves screenshots of five screens at 1920x1080 and 3840x2160 to `.tmp/screenshots/` |
 | `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json` |
-| `npm run check:case` | Checks that everything fits in the printable case, and that its STL files match the design |
+| `npm run check:case` | Checks that everything fits in the printable case, that its STL files match the design and are closed, and that the print files were sliced from these STL files and not changed since |
 | `npm run generate:wiring` | Rewrites the pin table and drawing in `hardware/wiring.md` |
-| `npm run case` | Rebuilds the case's STL files and preview images |
+| `npm run case` | Rebuilds the case's three STL files and preview images |
 | `npm run check:keymap` | Checks one key map file, `config/keymap.json` unless another path is given |
 | `npm run generate:keymap` | Rewrites `esp32/include/keymap.h` |
 | `npm run brand` | Exports the brand SVG files to PNG and ICO |
@@ -95,6 +95,7 @@ Actions are not in the header. Changing what a button does means editing `keymap
 | `config/apps.json` | No | `schemas/apps.schema.json` | Hand |
 | `config/bookmarks.json` | No | `schemas/bookmarks.schema.json` | Bookmark button, Bookmarks screen |
 | `config/presets.json` | No | `schemas/presets.schema.json` | Presets screen, or by hand |
+| `config/bookmarklet.txt` | No | None: one line starting with `javascript:` | Hand. The filter Preset 1 runs, not copied from `examples/` |
 
 The four personal files start as copies of `config/examples/`. `schemas/actions.schema.json` holds the action names that the key map and `programs.json` share.
 
@@ -131,10 +132,19 @@ A preset has a slot from 1 to 3 and up to 20 steps. These are the only steps:
 | `openApp` | `app`, an id from `apps.json` |
 | `waitForWindow` | `titleContains` or `exe` |
 | `pressKey` | `key`, optional `modifiers` |
-| `fullScreen`, `checkSubtitles`, `connectTv`, `disconnectTv` | none |
+| `fullScreen` | optional `key`, pressed in the page first, such as `f` for a video player. F11 if the window is not full screen after it |
+| `checkSubtitles`, `connectTv`, `disconnectTv` | none |
+| `runBookmarklet` | none. Runs `config/bookmarklet.txt` on the page in the default browser, once per page |
+| `savePlayBookmark` | none. Makes the page in front the bookmark `playBookmark` |
 | `showMessage` | `text`, optional `seconds` |
 
 Every step except `showMessage` takes an optional `timeoutSeconds` from 1 to 120.
+
+The bookmark with the id `playBookmark` is the play bookmark: Preset 1 opens it, Preset 2 replaces it with `savePlayBookmark`, and the Presets screen sets it from another bookmark or a typed address (the messages `setPlayBookmarkFrom` and `setPlayBookmarkUrl`).
+
+`runBookmarklet` waits for the page the preset opened, matched by its address without the query, to finish loading: Chrome's **Reload** button or Edge's **Refresh** button shows in place of the one that stops loading. If the filter's badge is already on the page, it does nothing, because the filter it was made for turns itself off when run again. The badge is found by UI Automation, by its title `Profanity filter on` or its fold button, labelled `Open` or `Fold the profanity filter, muted N times`, which stays when the badge is folded. Otherwise it puts the text of `config/bookmarklet.txt` into the address bar with UI Automation's ValuePattern, unchanged, and sends Enter to that window only with `ControlSend`. It fails if the badge does not appear before its time limit, so the filter is never taken to be on when it is not. For 5 seconds after, it watches for the filter's request for captions and shows it as a note. The file must start with `javascript:`, be one line, and hold at most 200,000 characters. Pages still open only through `to-explorer`, which refuses `javascript:` addresses.
+
+`savePlayBookmark` reads the address with `BrowserPage.ReadNow`, which never falls back to an address read earlier for a page with the same title, as two episodes can have.
 
 ## The laptop program
 
@@ -148,7 +158,7 @@ Every step except `showMessage` takes an optional `timeoutSeconds` from 1 to 120
 | Keys | `lib/Keys.ahk` | Turns the remote's keys into down, repeat, up, press and hold |
 | Actions | `lib/Actions.ahk` | Picks the action for where you are, and does it |
 | TV | `lib/Tv.ahk` | The startup flow, the note of the last TV, and disconnecting |
-| Operating system | `os/Os.ahk`, `os/Windows.ahk` | Connect, disconnect, display state, default browser and setup-check readings |
+| Operating system | `os/Os.ahk`, `os/Windows.ahk` | Connect, disconnect, display state, the TV's name, the TVs this laptop has cast to, default browser and setup-check readings |
 | Opening | `lib/Opener.ahk`, `lib/to-explorer-run.mjs` | Every page and program opens through `to-explorer` |
 | Browser page | `lib/Browser.ahk` | Reads the address and title, and saves bookmarks |
 | Presets | `lib/Presets.ahk` | Runs the allowed steps with time limits |
@@ -156,7 +166,9 @@ Every step except `showMessage` takes an optional `timeoutSeconds` from 1 to 120
 | Setup check | `lib/Setup.ahk` | Readings, fixes after confirmation, and undo |
 | Files | `lib/Json.ahk`, `lib/Store.ahk`, `lib/Config.ahk`, `lib/Validate.ahk` | Strict JSON, safe saving, loading and checking `config/` |
 
-Options for `quickCast.ahk`: `--test-mode` turns test mode on for one run, `--windowed` shows a 960x540 window, `--dev` allows the WebView2 developer tools, and `--self-test` runs the screen's self-test inside the real host, prints the result and exits.
+Options for `quickCast.ahk`: `--test-mode` turns test mode on for one run, `--windowed` shows a 960x540 window, `--dev` allows the WebView2 developer tools, `--self-test` runs the screen's self-test inside the real host, prints the result and exits, and `--screen-test` checks that the window shows the screen, prints the result and exits. A test run leaves a quickCast that is already running alone, and does not take the remote's keys from it. A normal start closes an older copy, as `#SingleInstance Force` would.
+
+WebView2 draws nothing while its controller is not visible, and `Screen.Create` makes the controller while the window is hidden, so `Screen.Show` and `Screen.Hide` set `IsVisible`. `--screen-test` opens the window on Home, copies it from the screen with `tools/screen-picture.ps1` (`Graphics.CopyFromScreen`), hides it, opens it again and copies it again. It fails if a picture is one flat color, which is what the window showed before `IsVisible` was set.
 
 The log is `%LOCALAPPDATA%\quickCast\quickcast.log`. The generated `to-explorer` config and the WebView2 profile are in the same folder.
 
@@ -166,26 +178,33 @@ The log is `%LOCALAPPDATA%\quickCast\quickcast.log`. The generated `to-explorer`
 - The screen sends named messages only. The host ignores any message type, field or value not listed in `laptop/bridge-messages.json`.
 - Pages open only if they start with `http://` or `https://`. Programs open only if they are on the app list, and are resolved to a full path first, because `to-explorer` will not launch a bare name such as `notepad.exe`.
 - `to-explorer` always runs with `--json` and `--no-exec`, never through a shell, with `allowExec` off in its config. `TO_EXPLORER_BROWSER`, `TO_EXPLORER_EDITOR` and `TO_EXPLORER_CONFIG` are cleared first, because they would override the config.
+- The only script quickCast puts into a page is `config/bookmarklet.txt`, run by the `runBookmarklet` step through the default browser's address bar, on an `http` or `https` page that is already open. No message from the screen can change its text.
 - A Windows setting changes only after the screen sends back a one-time token from the confirm dialog. The old value is saved to `settings.restore` before the change, so it can be undone.
 - Files are written to a `.tmp.json` file, read back, then moved into place. If another program, such as a virus scanner, holds the file and Windows refuses the move, it is tried again for about a second. A file that fails to load is kept as it is and never overwritten, and the example is used in memory instead.
 - `lib/Json.ahk` is quickCast's own strict JSON reader. The `JSON.ahk` from `thqby/ahk2_lib` that `PLAN.md` names reads `{"a":` and `{"a" 1}` as empty objects without an error, so a damaged file could look empty and be overwritten.
 
 ### Names
 
-AutoHotkey names are not case sensitive, so a local variable named `app`, `config` or `mouse` hides the class `App`, `Config` or `Mouse` for the whole function. Locals in quickCast never share a name with a class.
+AutoHotkey names are not case sensitive, so a local variable named `app`, `config` or `mouse` hides the class `App`, `Config` or `Mouse` for the whole function. Locals in quickCast never share a name with a class. The same goes for built-in functions: a local named `type` hides `Type()`.
+
+### Device lookups
+
+`os/Windows.ahk` reads devices through the Configuration Manager in `cfgmgr32.dll`. `DllCall` frees a DLL it had to load once the call returns, and a device node from `cfgmgr32` is only good while the DLL stays loaded, so the next call fails with `CR_INVALID_DEVNODE`. `WindowsOs` loads `cfgmgr32` once and keeps it. A device that is not connected, such as the TV's screen after it disconnects, is found with `CM_LOCATE_DEVNODE_PHANTOM`.
 
 ## Spike results
 
-Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV switched off. The scripts are in `tools/spikes/`, with steps for the checks that need the TV.
+Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV switched off, and again on 2026-12-27 with the TV switched on, after the owner had cast to it once by hand. The TV was not connected during the checks on 2026-12-27. The scripts are in `tools/spikes/`, with steps for the checks that need the TV.
 
 | Spike | Result | Still to check with the TV |
 | --- | --- | --- |
-| Open the Cast panel and connect by name | `Windows key + K` opens a `ControlCenterWindow` from `ShellHost.exe`, titled `Quick settings`, on its Cast page. UI Automation sees the whole panel, including the device list `ListViewDevices`. The list was empty because the TV was off. The name is compared, never parsed, so a quote mark needs no escaping | Whether the TV appears as a list item under its Cast list name, and whether choosing it connects |
-| Tell apart no TV, HDMI and casting | `WmiMonitorConnectionParams` reports the built-in screen as 2147483648 (internal). quickCast treats 15 as casting, the built-in values (6, 11, 13, internal) as the laptop, and other wired values as HDMI | The values while casting (expected 15) and with HDMI (expected 5) |
-| Read the TV's name as it connects | When quickCast connects, it already knows the name. When the owner connects by hand, the Cast panel is open at that moment, so quickCast reads the item marked `Connected` | Whether the connected item shows the word `Connected`, and whether the name can be read after a connection made by hand |
-| Disconnect without a mouse | quickCast presses `Disconnect` in the Cast panel, or switches to PC screen only with `DisplaySwitch.exe /internal` if there is no such button | Both ways, with the lid open and closed |
+| Open the Cast panel and connect by name | `Windows key + K` opens a `ControlCenterWindow` from `ShellHost.exe`, titled `Quick settings`, on its Cast page. UI Automation sees the whole panel, including the device list `ListViewDevices`. With the TV on, each TV is a list item named as the TV, with two text lines: `TextDeviceName`, the same name, and `TextDeviceStatus`, which said `Display`. The list sometimes took more than 2.5 seconds to fill. quickCast's own `ListDevices` and `ItemMatches` found exactly one item for the TV this laptop had cast to, whose name has a quote mark, and none for a second TV in the list. The item supports Invoke, which `Click()` uses first, so choosing it needs no mouse. The name is compared, never parsed, so a quote mark needs no escaping | Whether choosing the TV this way connects. Until 2026-12-27 no TV was ever noted, so this had never run |
+| Tell apart no TV, HDMI and casting | `WmiMonitorConnectionParams` reports the built-in screen as 2147483648 (internal). While casting on 2026-12-27, the TV did not report 15, so quickCast took it for a cable: it logged `connected` but never noted the TV. The TV's screen is a monitor device whose parent is the TV's own device, `SWD\WiFiDirect\<address>#Miracast`. quickCast now counts a screen as casting when its parent is such a device, with 15 as a second sign, and logs the value the TV reports. The built-in values (6, 11, 13, internal) are the laptop, and other wired values are HDMI. Reading each screen's parent at the 2 second check takes no noticeable time | The value the TV reports, from the log line `a wireless display connected, reporting VideoOutputTechnology`, and HDMI (expected 5) |
+| Read the TV's name as it connects | The TV's own device is in the device class `Miracast`, and its name is the same text the Cast panel shows. `Win32_PnPEntity` with `PNPClass='Miracast'` gives it in about 0.6 seconds, and `cfgmgr32` at once. quickCast reads it once, when a wireless screen appears, however it was connected, and also when quickCast starts while casting. If the screen has no such device, quickCast uses the name it chose, or the Cast panel item marked `Connected` | That the name is noted after a connection made by hand, and whether the connected item shows the word `Connected` |
+| Find the TV when none is noted yet | Windows keeps the TV's `Miracast` device, and its monitor device, after the TV disconnects. quickCast lists each `Miracast` device that has a monitor device under it, so a TV that only appeared in the Cast panel is never used, and picks the one whose screen appeared last (`DEVPKEY_Device_LastArrivalDate` of the monitor device). The `Miracast` device's own date is not used: it changes whenever the Cast panel finds the TV. On this laptop it found the one TV it had cast to, and not the second TV in the Cast panel. Both devices were made on 2026-12-27, and the laptop last restarted on 2026-12-10 | Whether both devices are still listed after a restart |
+| Disconnect without a mouse | quickCast presses `Disconnect` in the Cast panel, or switches to PC screen only with `DisplaySwitch.exe /internal` if there is no such button. PC screen only disconnected the TV on 2026-12-27. Because the list can be slow to fill, quickCast now looks for the button for up to 4 seconds | The `Disconnect` button, which needs the TV connected while the panel is checked, and both ways with the lid closed |
 | Open a page through `to-explorer` in the default browser | Works. A generated config with `browser.command` set to the default browser opened a page in it, refused a `javascript:` address and refused `--exec`. Windows reported Chrome as the default through `AssocQueryString`, while the older `UserChoice` registry key still named Edge, because newer Windows 11 builds use `UserChoiceLatest`. quickCast asks `AssocQueryString`, as the shell does | None |
 | Read the address and title without the clipboard | Works. In a normal window, the address bar and the page's document element both give the address. In F11 full screen the address bar is gone, but the document element still gives the address of the active tab, so quickCast reads the document element and keeps the last address seen as a fallback. The clipboard was unchanged | Netflix's own full screen, which may differ from F11 |
+| Run a bookmarklet in the default browser | Tried 2026-12-27 in Chrome 159.0.8154.113, with a scratch profile and a local test page with a video and captions, using the owner's 53,699 character filter. Putting the text into the address bar (`Address and search bar`) with UI Automation's ValuePattern kept all of it, `javascript:` included, in 0.7 to 0.8 seconds, and Enter sent with `ControlSend` ran it, even while the window was not in front. The badge appeared and the filter muted the video on a filtered word. The bookmarks bar was not needed. Chrome did not update what UI Automation reads while its window was covered, and the player's own full screen hides the badge from it. Edge 159.0.4402.78 names its address bar the same | The same on Netflix, signed in |
 | Detect or switch on Netflix subtitles | Not tried: it needs a Netflix account and an episode playing. The `checkSubtitles` step shows a reminder for now | TODO: inspect the Netflix player with UI Automation for a subtitles control |
 
 ## Hardware
@@ -196,7 +215,7 @@ Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV s
 | `hardware/parts-list.md` | Parts, links, prices and stock, with the date they were checked |
 | `hardware/wiring.md` | The wiring guide. Its pin table and drawing are generated |
 | `hardware/power.md` | Battery, charging, the EN switch and the battery monitor |
-| `hardware/case/remote-case.mjs` | The printable case, written with JSCAD |
+| `hardware/case/remote-case.mjs` | The printable case and its test piece, written with Manifold |
 | `hardware/wokwi/` | The browser simulation |
 
 ### Where the board facts come from
@@ -207,9 +226,50 @@ Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV s
 
 ### The case
 
-The case is a tray and a lid, 76 x 182.7 x 13.6 mm, held by five M2.5 x 10 mm screws. The buttons sit in printed sockets under the lid, because 15 buttons of 12 mm in seven rows do not fit on a half-size Perma-Proto board (81 x 51 mm). `checkLayout` in `remote-case.mjs` checks every fit the case relies on, and `tests/hardware.test.mjs` shows it catches each kind of collision. The STL files are rebuilt from the design and compared byte for byte.
+The case is a tray and a lid, 76 x 194.2 x 17.3 mm, held by three M8 x 1.25 x 10 mm button head screws. Their threads are modeled in posts under the lid: the internal ISO 68-1 profile, 0.3 mm over nominal (`PARAMS.screw.hole`), 7 turns, with a 45-degree entry and a closed end. Each head sits 0.2 mm inside the back in a recess in a tower in the tray, with two one-layer bridging steps over the recess (a slot, then a square) so it prints without supports. The buttons sit in printed sockets under the lid, because 15 buttons of 12 mm in seven rows do not fit on a half-size Perma-Proto board (81 x 51 mm). `checkLayout` in `remote-case.mjs` checks every fit the case relies on, including the thread's length in whole turns, the plastic around each thread and under each head, and each screw's distance from the battery, and `tests/hardware.test.mjs` shows it catches each kind of collision. The STL files are rebuilt from the design, compared byte for byte, and checked to be closed.
+
+The solids are built with [Manifold](https://github.com/elalish/manifold) (`manifold-3d`, WebAssembly). The STL files from the earlier JSCAD design were not closed: the 3D printing skill's `check-stl.py` found hundreds of unpaired edges and facets with zero area, and JSCAD's own repair did not fix them. Manifold's results are always closed, and its WebAssembly gives the same bytes on Windows and Linux: `npm run check:case` passed on Ubuntu 24.04 under WSL with Node.js 22.24.0 on 2026-12-27, against STL files written on Windows. The thread is a closed mesh of its own, a surface whose radius follows the thread profile along a right-hand helix, subtracted from each post.
 
 TODO: print the case and test-fit the parts. Some sizes in `PARAMS` are first guesses, listed in `hardware/case/README.md`.
+
+### Print files
+
+`hardware/case/print/ender-3-v3-se-pla/` holds G-code for a Creality Ender 3 V3 SE with a 0.4 mm nozzle and PLA: `quickcast-test-piece.gcode`, and `quickcast-case.gcode` with the tray and lid on one plate. `print-files.json` records the slicer, the profiles, and the SHA-256 of each G-code file and of every STL file it was sliced from. `npm run check:case` fails when an STL file no longer matches, or a G-code file has changed since it was sliced. G-code is never edited by hand: slice it again.
+
+They were sliced on 2026-12-27 with OrcaSlicer 2.5.4, from `OrcaSlicer_Windows_V2.5.4_x64_portable.zip` on its GitHub release, SHA-256 `8378dc73f1915dd7bb7dae8fcb6c660e6e8aa875e47cdc4ba5340d344bebcf2d`, unzipped and not installed. The profiles are OrcaSlicer's own: `Creality Ender-3 V3 SE 0.4 nozzle`, `0.20mm Standard @Creality Ender3V3SE 0.4` and the printer's default filament, `Generic PLA @Creality Ender-3V3-all`. The only change is `wall_loops` 6 in place of the profile's own, so the 2.35 mm of plastic around each thread is all perimeters. The files in `orcaslicer-profiles/` are those three profiles as user profiles that inherit from them. The G-code's settings block shows all three parents in `inherits_group`, and an empty `post_process`.
+
+To slice them again:
+
+1. Unzip the release into a folder of its own, and make an empty data folder.
+2. In the data folder, make `system` and copy `resources/profiles/OrcaFilamentLibrary.opc`, `resources/profiles/Creality.opc` and the `resources/profiles/Creality` folder into it. OrcaSlicer 2.5.4 ships its profiles compiled into these `.opc` files, and the command line reads system profiles only from the data folder.
+3. Copy `machine.json`, `process.json` and `filament.json` to `user/default/machine/`, `process/` and `filament/` in the data folder, each named for the `name` inside it, plus `.json`. The command line finds a user profile by its path among those it loaded, and loads only one with a `version`.
+4. Run, from a new, empty output folder each time:
+
+   ```text
+   orca-slicer.exe --datadir <data> --load-settings "<data>/user/default/machine/<machine>.json;<data>/user/default/process/<process>.json" --load-filaments <data>/user/default/filament/<filament>.json --arrange 1 --slice 0 --outputdir <out> <stl files>
+   ```
+
+   It writes `plate_1.gcode`. Copy it over the old file, and update the SHA-256 values in `print-files.json`.
+
+#### The G-code check
+
+Both files were checked with the 3D printing skill's `check-gcode.py`, with `--bed 220x220 --max-z 250 --nozzle 190-230 --bed-temp 55-55 --firmware marlin --travel=-4:220,-15:227 --home-inside --allow M201,M203,M204,M205`, and `--parts 1` for the test piece and `--parts 2` for the case. Where each value comes from:
+
+| Value | Source |
+| --- | --- |
+| Bed 220 x 220 mm, height 250 mm | The profile's `printable_area` and `printable_height`, and the build size, 220*220*250mm, in Creality's Ender-3 V3 SE user manual V1.1 |
+| Nozzle 190 to 230 C, bed 55 C | The filament profile's `nozzle_temperature_range_low` and `_high`, and its plate temperatures |
+| Firmware Marlin | Creality's own firmware source, `CrealityOfficial/Ender-3V3-SE` at commit `e7b2bad8ff`, "Open source for Ender-3V3 SE": Marlin, with `STRING_CONFIG_H_AUTHOR "Creality"` |
+| Travel X -4 to 220, Y -15 to 227 | Its `Configuration.h`: `X_MIN_POS` is -13, -11 or -4 and `Y_MIN_POS` -15, -18 or -17, depending on the build's platform switches, `X_MAX_POS` 220 or 225 and `Y_MAX_POS` 227. The range given is the one every build allows. The profile's own start code draws its purge line at X -2.1 and -2.4 |
+| Head inside after homing | `Z_SAFE_HOMING` at `X_CENTER` and `Y_CENTER`, the middle of the bed |
+| M201, M203, M204, M205 | Handled in its `gcode.cpp` and `M200-M205.cpp`. They set limits for this print only. The profile sets the extruder's top speed to 40 mm/s and its acceleration to 5000 mm/s², above the firmware's defaults of 30 mm/s and 3000 to 4000 mm/s². `CLASSIC_JERK` is off, so `M205` X and Y do nothing |
+
+Both files: PASS for file, home, temps, commands and parts, no FAIL, and these UNVERIFIED:
+
+- **heat.** `M109 S220` and `M190 S55` wait only while heating. A nozzle left hotter than 230 C, or a bed left hotter than 55 C, by an earlier print is not caught. The printing steps say to start with the printer switched on fresh and cool.
+- **bounds** and **extrusion.** The profile's start code moves and draws its purge line, 7 moves and 4 E moves, before the `G21` OrcaSlicer writes after it. Marlin starts in millimetres, so these are in millimetres unless an earlier file set inches, and then they lie inside the travel above. Every move after `G21` is inside it, and every extrusion of both parts is on the bed.
+
+Not modelled by the script: the firmware has `ENABLE_LEVELING_AFTER_G28` and `AUTO_BED_LEVELING_BILINEAR`, so after `G28` the saved levelling mesh moves Z a little at each point. That is what the first layer relies on, and why the printing steps level the bed first.
 
 ### The breadboard layout
 
@@ -274,8 +334,19 @@ Run on 2026-12-27 on the owner's laptop, Windows 11, with quickCast 1.0.0-alpha.
 
 Two findings from the run:
 
-- Copying the screen with `BitBlt` or `PrintWindow` gives only the window's background, not what WebView2 draws, so the results above come from the log instead of pictures.
+- Copying the screen with `BitBlt` or `PrintWindow` gave only the window's background, so the results above come from the log instead of pictures. That was not a limit of copying: it was the blank screen fault in [First try with the TV](#first-try-with-the-tv). WebView2 drew nothing at all, because it was never told the window was showing. With that fixed, a copy of the window from the screen shows the screen, as `--screen-test` checks.
 - In Git Bash, an AutoHotkey switch such as `/ErrorStdOut` is turned into a file path. Start AutoHotkey from PowerShell or `cmd` to pass it.
+
+## First try with the TV
+
+The owner tried quickCast with the on-screen remote and the TV on 2026-12-27. Two faults showed, and both are fixed in 1.0.0-alpha.0.6.5:
+
+| What happened | Why | Fix |
+| --- | --- | --- |
+| The quickCast screen was an empty dark blue page | The WebView2 controller is made while the window is hidden, so it starts out not visible, and nothing set it visible. The page loaded and answered messages, but was never drawn | `Screen.Show` sets `IsVisible` after showing the window, and `Screen.Hide` clears it. `--screen-test` checks it, in `npm test` |
+| **Home** opened the Cast panel but never connected by itself | The TV did not report `VideoOutputTechnology` 15, so quickCast took it for a cable and never noted its name. With no TV noted, **Home** can only open the Cast panel | A screen under a `Miracast` device counts as casting, and its name comes from that device. With no TV noted, **Home** uses the TV this laptop cast to last |
+
+Whether **Home** now reconnects the TV without a click, and holding **Home** disconnects it, is for the owner to try.
 
 ## Casting test
 
@@ -290,9 +361,11 @@ TODO: record the result here: picture, sound, whether they stayed in step, and w
 
 ## Open questions
 
-TODO: confirm the `WmiMonitorConnectionParams` values while connected. HDMI is expected to report 5 and a wireless display 15.
+TODO: record the `VideoOutputTechnology` value the TV reports while casting, from the line `a wireless display connected, reporting VideoOutputTechnology` in the log, and confirm that HDMI reports 5.
 
-TODO: confirm that the name of a wireless display can be read at the moment it connects, including when it was connected by hand with `Windows key + K`.
+TODO: confirm that quickCast notes the TV's name after a connection made by hand with `Windows key + K`, and that **Home** then reconnects it without a click.
+
+TODO: restart the laptop and confirm the TV's `Miracast` device and its monitor device are still listed, so **Home** finds the TV when none is noted yet.
 
 TODO: confirm the Cast panel's English labels (`Disconnect`, `Connected`) on a real connection. Other Windows display languages use other words, which `os/Windows.ahk` does not know yet.
 

@@ -81,7 +81,7 @@ describe("cheat sheet", () => {
 });
 
 describe("plain-language guides", () => {
-  for (const file of ["README.md", "docs/index.md", "docs/set-up-the-laptop.md", "docs/try-without-the-remote.md", "docs/build-the-remote.md", "docs/end-to-end-checklist.md", "hardware/wokwi/README.md"]) {
+  for (const file of ["README.md", "docs/index.md", "docs/set-up-the-laptop.md", "docs/try-without-the-remote.md", "docs/test-with-the-tv.md", "docs/play-with-a-filter.md", "docs/build-the-remote.md", "docs/end-to-end-checklist.md", "hardware/wokwi/README.md"]) {
     it(`${file} starts with the explain-like-i-am-5 marker`, () => {
       assert.ok(read(file).startsWith("<!-- explain-like-i-am-5 -->"));
     });

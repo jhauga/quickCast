@@ -9,11 +9,22 @@ $names = @{
   13 = 'UDI (built in)'; 15 = 'Miracast (wireless)'; 16 = 'Indirect wired'; 17 = 'Indirect virtual'; 2147483648 = 'Internal'
 }
 
-'Screens (WmiMonitorConnectionParams):'
+'Screens (WmiMonitorConnectionParams), each with its monitor device''s parent:'
 Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorConnectionParams | ForEach-Object {
   $vot = [uint32]$_.VideoOutputTechnology
   $label = if ($names.ContainsKey([long]$vot)) { $names[[long]$vot] } else { 'other' }
   '  {0}  value {1} = {2}, active {3}' -f $_.InstanceName, $vot, $label, $_.Active
+  $monitor = $_.InstanceName -replace '_\d+$', ''
+  $parent = (Get-PnpDeviceProperty -InstanceId $monitor -KeyName DEVPKEY_Device_Parent -ErrorAction SilentlyContinue).Data
+  $kind = if ($parent -match '^SWD\\WiFiDirect\\[^\\]+#Miracast$') { 'a Miracast device: casting' } else { 'not Miracast' }
+  '    parent {0} ({1})' -f $parent, $kind
+}
+
+''
+'TVs this laptop has cast to (Miracast devices), with when Windows last found each:'
+Get-PnpDevice -Class Miracast -ErrorAction SilentlyContinue | ForEach-Object {
+  $arrival = (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_LastArrivalDate -ErrorAction SilentlyContinue).Data
+  '  "{0}"  present {1}, last found {2}' -f $_.FriendlyName, $_.Present, $arrival
 }
 
 ''

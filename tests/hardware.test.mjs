@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { KEYMAP_PATH, ROOT, readJson } from "../tools/lib/config.mjs";
@@ -16,7 +17,8 @@ import {
 } from "../tools/lib/hardware.mjs";
 import { BREADBOARD_GENERATED, MAX_WIRE_MM, breadboardLayout, breadboardSvg, checkBreadboard, wireLengthMm } from "../tools/lib/breadboard.mjs";
 import { checkAll } from "../tools/hardware.mjs";
-import { check as checkCase } from "../tools/case.mjs";
+import { check as checkCase, checkPrintFiles, openEdges } from "../tools/case.mjs";
+import { withTempDir, writeJson } from "./helpers.mjs";
 import { encodePng, renderPng } from "../tools/lib/render3d.mjs";
 import { GRID, PARAMS, checkLayout, layout } from "../hardware/case/remote-case.mjs";
 
@@ -109,8 +111,38 @@ describe("hardware/wiring.md", () => {
 describe("printable case", () => {
   const ids = keymap().buttons.map((b) => b.id);
 
-  it("fits everything, and its STL files match the design", () => {
-    assert.deepEqual(checkCase(), []);
+  it("fits everything, and its STL files match the design and are closed", async () => {
+    assert.deepEqual(await checkCase(), []);
+  });
+
+  it("finds a G-code file sliced from an older STL file, or changed after slicing", () => {
+    withTempDir((dir) => {
+      const sha = (text) => createHash("sha256").update(text).digest("hex");
+      mkdirSync(join(dir, "print"));
+      writeFileSync(join(dir, "part.stl"), "solid part");
+      writeFileSync(join(dir, "print", "part.gcode"), "G28\n");
+      const record = join(dir, "print", "print-files.json");
+      writeJson(record, { files: [{ gcode: "part.gcode", sha256: sha("G28\n"), madeFrom: [{ stl: "part.stl", sha256: sha("solid part") }] }] });
+      assert.deepEqual(checkPrintFiles([record], dir), []);
+      writeFileSync(join(dir, "part.stl"), "solid part, changed");
+      assert.match(checkPrintFiles([record], dir).join("; "), /sliced from an older part\.stl/);
+      writeFileSync(join(dir, "part.stl"), "solid part");
+      writeFileSync(join(dir, "print", "part.gcode"), "G28\nG1 X5\n");
+      assert.match(checkPrintFiles([record], dir).join("; "), /not the file the slicer wrote/);
+    });
+  });
+
+  it("finds an STL file with a hole in it", () => {
+    const face = (a, b, c) => [0, 0, 0, ...a, ...b, ...c];
+    const solid = [face([0, 0, 0], [0, 1, 0], [1, 0, 0]), face([0, 0, 0], [1, 0, 0], [0, 0, 1]), face([0, 0, 0], [0, 0, 1], [0, 1, 0]), face([1, 0, 0], [0, 1, 0], [0, 0, 1])];
+    const stl = (faces) => {
+      const out = Buffer.alloc(84 + 50 * faces.length);
+      out.writeUInt32LE(faces.length, 80);
+      faces.forEach((values, t) => values.forEach((v, i) => out.writeFloatLE(v, 84 + 50 * t + 4 * i)));
+      return out;
+    };
+    assert.equal(openEdges(stl(solid)), 0);
+    assert.equal(openEdges(stl(solid.slice(1))), 3);
   });
 
   it("has the same button grid as the test remote on screen", () => {
@@ -121,9 +153,17 @@ describe("printable case", () => {
 
   it("catches buttons, screws and parts that collide", () => {
     const cases = [
-      [{ topMargin: 9 }, /screw \d hits the home socket/],
+      [{ topMargin: 7 }, /screw 3 hits the up socket/],
+      [{ gapToElectronics: 8 }, /screw 2 hits the preset3 socket/],
+      [{ batteryGapToBoard: 9 }, /screw 1 is within 2 mm of the battery/],
+      [{ innerHeight: 13 }, /whole number of turns/],
+      [{ screw: { ...PARAMS.screw, post: 11 } }, /plastic around each thread/],
+      [{ screw: { ...PARAMS.screw, underHead: 1.5 } }, /plastic under each screw head/],
+      [{ screw: { ...PARAMS.screw, length: 12 } }, /screw is too long/],
+      [{ lid: 1.0 }, /over the end of each thread/],
+      [{ innerWidth: 210 }, /must fit in 210 x 210 mm/],
       [{ columnX: [-26, -13, 0, 13, 26] }, /leave only 0\.40 mm/],
-      [{ switchFromEnd: 58 }, /hits the switch/],
+      [{ switchFromEnd: 20 }, /screw 1 hits the switch/],
       [{ boardSideGap: 0.4 }, /board's edge is under the lid's lip/],
       [{ innerHeight: 8.5 }, /battery is taller/],
       [{ usbOpening: { width: 8, height: 7.5 } }, /USB-C opening does not line up/],
@@ -136,7 +176,7 @@ describe("printable case", () => {
 
   it("is a remote-sized object", () => {
     const L = layout();
-    assert.ok(L.outerWidth <= 80 && L.outerLength <= 200 && L.thickness <= 16, `${L.outerWidth} x ${L.outerLength} x ${L.thickness}`);
+    assert.ok(L.outerWidth <= 80 && L.outerLength <= 200 && L.thickness <= 18, `${L.outerWidth} x ${L.outerLength} x ${L.thickness}`);
   });
 });
 

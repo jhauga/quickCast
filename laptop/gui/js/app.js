@@ -6,6 +6,7 @@ import { h, icon, ICON_NAMES } from "./dom.js";
 import {
   MODAL_PHASES,
   PICK_KEYS,
+  PLAY_BOOKMARK,
   SETTINGS,
   SETTING_KEYS,
   STEP_TYPES,
@@ -160,6 +161,8 @@ export class App {
         return this.stepMenuView(entry);
       case "stepPicker":
         return this.stepPickerView(entry);
+      case "playBookmark":
+        return this.playBookmarkView();
       case "pick":
         return this.pickView(entry);
       case "settings":
@@ -346,7 +349,45 @@ export class App {
         ],
       };
     });
+    const play = this.state.bookmarks.find((b) => b.id === PLAY_BOOKMARK);
+    rows.push({
+      items: [
+        {
+          key: "play-bookmark",
+          label: `Play bookmark: ${play ? play.title : "not set"}`,
+          sub: play ? hostOf(play.url) || play.url : "Choose to set the page Preset 1 plays",
+          icon: "bookmark",
+          onSelect: () => this.push({ id: "playBookmark" }),
+        },
+      ],
+    });
     return { title: "Presets", layout: "list", rows };
+  }
+
+  // The page the Play bookmark preset opens. Preset 2 sets it from the page playing.
+  playBookmarkView() {
+    const play = this.state.bookmarks.find((b) => b.id === PLAY_BOOKMARK);
+    const others = this.state.bookmarks.filter((b) => b.id !== PLAY_BOOKMARK);
+    const set = (message) => {
+      this.send(message);
+      this.toast("Play bookmark changed");
+      this.popTo("presets");
+    };
+    return this.dialog("Play bookmark", play ? `${play.title}, ${hostOf(play.url) || play.url}` : "Not set yet", [
+      {
+        key: "from-bookmark",
+        label: "Use a saved bookmark",
+        onSelect: () =>
+          this.push({ id: "pick", title: "Which bookmark?", options: others.map((b) => [b.title, () => set({ type: "setPlayBookmarkFrom", id: b.id })]), empty: "No other bookmarks yet" }),
+      },
+      {
+        key: "type-address",
+        label: "Type the address",
+        onSelect: () =>
+          this.keyboard({ label: "Play bookmark address", value: play ? play.url : "https://", mode: "url", maxLength: 300 }, (url) => set({ type: "setPlayBookmarkUrl", url })),
+      },
+      { key: "cancel", label: "Cancel", onSelect: () => this.pop() },
+    ]);
   }
 
   presetView(entry) {
@@ -433,7 +474,7 @@ export class App {
   stepPickerView(entry) {
     const { slot } = entry;
     const items = STEP_TYPES.map((type) => ({
-      key: `type-${type.do}`,
+      key: `type-${type.do}${type.needs ? `-${type.needs}` : ""}`,
       label: type.label,
       onSelect: () => this.chooseStep(slot, type),
     }));

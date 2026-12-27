@@ -95,13 +95,17 @@ describe("presets on the screen", () => {
   it("offer exactly the steps the host allows", () => {
     const schema = readJson(join(ROOT, "config", "schemas", "presets.schema.json"));
     const allowed = schema.definitions.step.oneOf.flatMap((branch) => branch.properties.do.const ?? branch.properties.do.enum);
-    assert.deepEqual(STEP_TYPES.map((t) => t.do).sort(), [...allowed].sort());
+    assert.deepEqual([...new Set(STEP_TYPES.map((t) => t.do))].sort(), [...allowed].sort());
   });
 
   it("describe steps in plain words", () => {
     const state = { apps: [{ id: "netflix", name: "Netflix" }], bookmarks: [] };
     assert.equal(stepText({ do: "openApp", app: "netflix" }, state), "Open Netflix");
     assert.equal(stepText({ do: "pressKey", key: "Tab", modifiers: ["shift"] }), "Press Shift + Tab");
+    assert.equal(stepText({ do: "fullScreen", key: "f" }), "Full screen, pressing f");
+    assert.equal(stepText({ do: "fullScreen" }), "Full screen");
+    assert.equal(stepText({ do: "runBookmarklet" }), "Run the filter bookmarklet");
+    assert.equal(stepText({ do: "savePlayBookmark" }), "Save the page as the play bookmark");
   });
 });
 

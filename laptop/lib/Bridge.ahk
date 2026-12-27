@@ -42,6 +42,7 @@ class Bridge {
         switch kind {
             case "id": return Validate.IsId(value)
             case "text": return Validate.IsText(value, 200)
+            case "url": return Validate.IsHttpUrl(value)
             case "slot": return Validate.IsInt(value, 1, 3)
             case "button": return Validate.IsId(value) && Config.buttons.Has(value)
             case "phase": return Validate.InList(value, "down,up")

@@ -1,0 +1,8 @@
+{
+  "type": "process",
+  "from": "User",
+  "name": "quickCast 0.20mm Standard solid posts",
+  "inherits": "0.20mm Standard @Creality Ender3V3SE 0.4",
+  "version": "2.5.4.0",
+  "wall_loops": "6"
+}

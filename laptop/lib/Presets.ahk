@@ -4,9 +4,10 @@
 class Presets {
     static running := false
     static cancel := false
+    static opened := ""   ; the page this run opened, which a later runBookmarklet waits for
     static DEFAULT_SECONDS := Map("openPage", 20, "openBookmark", 20, "openApp", 20,
         "waitForWindow", 20, "pressKey", 5, "fullScreen", 5, "checkSubtitles", 10,
-        "connectTv", 45, "disconnectTv", 15)
+        "connectTv", 45, "disconnectTv", 15, "runBookmarklet", 45, "savePlayBookmark", 10)
 
     static Run(slot) {
         if Presets.running {
@@ -22,7 +23,7 @@ class Presets {
             Note("Preset " slot " cannot run: " problems[1], 8000)
             return
         }
-        Presets.running := true, Presets.cancel := false
+        Presets.running := true, Presets.cancel := false, Presets.opened := ""
         steps := preset["steps"]
         try {
             for index, step in steps {
@@ -66,6 +67,8 @@ class Presets {
             case "showMessage": return "show a message"
             case "connectTv": return "connect the TV"
             case "disconnectTv": return "disconnect the TV"
+            case "runBookmarklet": return "run the filter"
+            case "savePlayBookmark": return "save the play bookmark"
         }
         return step["do"]
     }
@@ -75,12 +78,12 @@ class Presets {
         seconds := Presets.Seconds(step)
         switch step["do"] {
             case "openPage":
-                return Opener.OpenUrl(step["url"], seconds)
+                return Presets.Open(step["url"], seconds)
             case "openBookmark":
                 bookmark := Config.FindById(Config.bookmarks, step["bookmark"])
                 if !IsObject(bookmark)
                     return { ok: false, why: "the bookmark no longer exists" }
-                return Opener.OpenUrl(bookmark["url"], seconds)
+                return Presets.Open(bookmark["url"], seconds)
             case "openApp":
                 found := Config.FindById(Config.apps, step["app"])
                 if !IsObject(found)
@@ -97,7 +100,7 @@ class Presets {
                 SendInput(Actions.KeyString(step["key"], step.Has("modifiers") ? step["modifiers"] : []))
                 return { ok: true, why: "" }
             case "fullScreen":
-                ok := Video.EnterFullScreen(seconds * 1000)
+                ok := Video.EnterFullScreen(seconds * 1000, step.Has("key") ? step["key"] : "")
                 return { ok: ok, why: ok ? "" : "the window did not go full screen" }
             case "checkSubtitles":
                 ; TODO: detect Netflix subtitles once the Phase 2 spike is confirmed on a real episode.
@@ -114,8 +117,36 @@ class Presets {
             case "disconnectTv":
                 ok := Tv.Disconnect(seconds * 1000)
                 return { ok: ok, why: ok ? "" : "the TV is still connected" }
+            case "runBookmarklet":
+                return Bookmarklet.Run(seconds * 1000, Presets.opened)
+            case "savePlayBookmark":
+                return Presets.SavePlayBookmark()
         }
         return { ok: false, why: "not an allowed step" }
+    }
+
+    static Open(url, seconds) {
+        result := Opener.OpenUrl(url, seconds)
+        if result.ok
+            Presets.opened := url
+        return result
+    }
+
+    ; Makes the page in front of the default browser the play bookmark. Only an address
+    ; read now counts. If there is none, nothing changes.
+    static SavePlayBookmark() {
+        hwnd := WinExist("A")
+        exe := ""
+        try exe := WinGetProcessName(hwnd)
+        if exe = "" || exe != Opener.browser.exeName
+            return { ok: false, why: "the web browser is not in front, so the play bookmark was not changed" }
+        page := BrowserPage.ReadNow(hwnd)
+        if page.url = ""
+            return { ok: false, why: "the page's address could not be read, so the play bookmark was not changed" }
+        if (problem := Library.SetPlay(page.title, page.url)) != ""
+            return { ok: false, why: problem }
+        Note("Play bookmark: " Config.FindById(Config.bookmarks, Library.PLAY)["title"])
+        return { ok: true, why: "" }
     }
 
     ; Replaces one preset after checking it, then saves. Used by the Presets screen.

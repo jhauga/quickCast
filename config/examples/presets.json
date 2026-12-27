@@ -2,23 +2,18 @@
   "presets": [
     {
       "slot": 1,
-      "name": "Movie night",
+      "name": "Play bookmark",
       "steps": [
-        { "do": "connectTv", "timeoutSeconds": 30 },
-        { "do": "openApp", "app": "netflix" },
-        { "do": "waitForWindow", "titleContains": "Netflix", "timeoutSeconds": 20 },
-        { "do": "fullScreen" },
-        { "do": "checkSubtitles", "timeoutSeconds": 10 }
+        { "do": "openBookmark", "bookmark": "playBookmark" },
+        { "do": "runBookmarklet", "timeoutSeconds": 45 },
+        { "do": "fullScreen", "key": "f", "timeoutSeconds": 10 }
       ]
     },
     {
       "slot": 2,
-      "name": "Keep watching",
+      "name": "Update play bookmark",
       "steps": [
-        { "do": "connectTv", "timeoutSeconds": 30 },
-        { "do": "openBookmark", "bookmark": "exampleShow" },
-        { "do": "waitForWindow", "titleContains": "Example", "timeoutSeconds": 20 },
-        { "do": "fullScreen" }
+        { "do": "savePlayBookmark" }
       ]
     },
     {

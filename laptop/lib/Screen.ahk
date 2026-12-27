@@ -101,15 +101,19 @@ class Screen {
 
     static Go(screenName) => Screen.Post(Map("type", "go", "screen", screenName))
 
+    ; The controller is made while the window is hidden, so WebView2 starts out not
+    ; visible and draws nothing until it is told the window is showing.
     static Show(activate := true) {
         Screen.gui.Show(Screen.Geometry() (activate ? "" : " NoActivate"))
         Screen.visible := true
+        try Screen.wvc.IsVisible := true
         if activate
             try WinActivate("ahk_id " Screen.gui.Hwnd)
         Screen.Fit()
     }
 
     static Hide() {
+        try Screen.wvc.IsVisible := false
         if Screen.gui
             Screen.gui.Hide()
         Screen.visible := false

@@ -1,0 +1,56 @@
+{
+  "printer": "Creality Ender-3 V3 SE",
+  "nozzle": 0.4,
+  "plastic": "PLA",
+  "slicer": {
+    "name": "OrcaSlicer",
+    "version": "2.5.4",
+    "download": "https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.4/OrcaSlicer_Windows_V2.5.4_x64_portable.zip",
+    "sha256": "8378dc73f1915dd7bb7dae8fcb6c660e6e8aa875e47cdc4ba5340d344bebcf2d"
+  },
+  "profiles": {
+    "machine": "Creality Ender-3 V3 SE 0.4 nozzle",
+    "process": "0.20mm Standard @Creality Ender3V3SE 0.4",
+    "filament": "Generic PLA @Creality Ender-3V3-all",
+    "changed": {
+      "wall_loops": "6"
+    },
+    "files": "orcaslicer-profiles/"
+  },
+  "files": [
+    {
+      "gcode": "quickcast-test-piece.gcode",
+      "sha256": "38e5ed4711644ce11e4ad50c160c17e8cdb4caacb69953525f7af6ab64b6c27c",
+      "time": "17m 19s",
+      "filamentMm": 1592.28,
+      "filamentG": 4.75,
+      "layers": 52,
+      "slicedAt": "2026-12-27",
+      "madeFrom": [
+        {
+          "stl": "hardware/case/quickcast-test-piece.stl",
+          "sha256": "e7a71888078e8f98548628ba28a8cc7ce16dcffec7c7b391d64539e1d7d644f0"
+        }
+      ]
+    },
+    {
+      "gcode": "quickcast-case.gcode",
+      "sha256": "d28e0557da5f7aa582845042e4fff48c9ac700530c756a0c30f3d3f809c7333c",
+      "time": "3h 18m 35s",
+      "filamentMm": 28167.77,
+      "filamentG": 84.01,
+      "layers": 78,
+      "slicedAt": "2026-12-27",
+      "madeFrom": [
+        {
+          "stl": "hardware/case/quickcast-tray.stl",
+          "sha256": "7efb4b9271f4ee3dae2fb543a522dcd9e420f69c5d60e3dc12275d4d3226e3f2"
+        },
+        {
+          "stl": "hardware/case/quickcast-lid.stl",
+          "sha256": "7f67b77c0f69f7d0759f8bdf2f22b5e3a125f9ee81813f2c54d1c1de15a5e84c"
+        }
+      ]
+    }
+  ]
+}

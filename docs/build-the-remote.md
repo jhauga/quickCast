@@ -20,7 +20,7 @@ Set up the laptop first, as [Set up the laptop](set-up-the-laptop.md) describes.
   - a soldering iron with a stand, and solder
   - safety glasses
   - wire strippers and small flush cutters
-  - a small screwdriver that fits your M2.5 screws
+  - a 5 mm hex key (Allen key), for the three M8 screws that close the case
   - a hot glue gun, to hold the buttons and the switch in place
   - a multimeter with a continuity beep (optional, but it makes checking easier)
   - a 3D printer, or a friend or print shop with one
@@ -35,10 +35,15 @@ Set up the laptop first, as [Set up the laptop](set-up-the-laptop.md) describes.
 ### Steps
 
 1. Read [the case guide](hardware/case/README.md). Some sizes are first guesses: measure your buttons and switch first, and change the values it lists if they differ.
-2. Print `quickcast-tray.stl` and `quickcast-lid.stl` as they are saved: the tray on its floor, the lid face down. Neither needs supports.
-3. Test-fit before going further: a button should press into its socket snugly, the switch's lever should move freely in its slot, and the board should sit on its four pins with its USB-C socket in the end opening.
+2. Print `quickcast-test-piece.stl` first. On a Creality Ender 3 V3 SE with PLA, print the ready-made `quickcast-test-piece.gcode` instead, as [the case guide](hardware/case/README.md#ready-to-print-on-a-creality-ender-3-v3-se) describes. It is two small pieces: a corner of the tray with one round screw recess, and a corner of the lid with one threaded post and one button socket.
 
-TODO: record how the first print fitted, and any value changed, in the case guide.
+   ![The test piece: a tray corner with one screw tower, and a lid corner with one threaded post and one button socket](hardware/case/preview-test-piece.png)
+
+3. Try the test piece. Push a screw through the square piece from its flat side, so the head sinks into the round recess, then turn it into the threaded post with the hex key. It should turn by hand with the key, without forcing. Press a button into the socket: it should go in snugly, with its plunger through the round hole. If either is too tight or too loose, change the value [the case guide](hardware/case/README.md#measure-before-printing) lists for it, and print the test piece again.
+4. Print `quickcast-tray.stl` and `quickcast-lid.stl` as they are saved: the tray on its floor, the lid face down. Neither needs supports. On a Creality Ender 3 V3 SE with PLA, `quickcast-case.gcode` prints both at once.
+5. Test-fit before going further: a button should press into its socket snugly, the switch's lever should move freely in its slot, and the board should sit on its four pins with its USB-C socket in the end opening.
+
+TODO: record how the test piece and the first print fitted, and any value changed, in the case guide.
 
 ## 2. Test the board before soldering
 
@@ -101,9 +106,9 @@ Read [the power guide](hardware/power.md) before this step. In short:
 ## 6. Close the case
 
 1. Lower the lid onto the tray. The lip inside the lid's edge drops inside the tray's walls.
-2. Turn the remote over, and fit the five M2.5 x 10 mm screws from underneath. Tighten until snug. Plastic threads strip if forced.
+2. Turn the remote over. Put the three M8 x 1.25 x 10 mm screws into the round recesses in the back, and turn each into its post with the 5 mm hex key until its head sits flush in its recess. Stop when snug: printed threads strip if forced.
 
-No screw reaches the battery: the screw posts are away from the battery space.
+No screw reaches the battery: every screw is at least 2 mm from the battery space. The screws' tips stop inside the posts, so none shows on the front.
 
 ## 7. Test it
 
@@ -121,3 +126,4 @@ No screw reaches the battery: the screw posts are away from the battery space.
 | Windows does not find the remote | Switch it off and on. Remove it from **Bluetooth & devices** and pair again |
 | The remote turns off by itself | It is asleep after 5 minutes unused. Press any button except Mouse, Volume up or Volume down |
 | The lid will not close | A wire is in the way of the lip or a screw post. Tuck it in |
+| A screw will not turn into its post | Back it out and start again, keeping the key straight. If it still binds, the printed thread is too tight for your printer: see the test piece in [1. Print the case](#1-print-the-case) |

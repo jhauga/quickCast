@@ -6,6 +6,17 @@ class WindowsOs {
     static VOT_MIRACAST := 15
     static VOT_INTERNAL := [6, 11, 13, 0x80000000]   ; LVDS, embedded DisplayPort, embedded UDI, internal
     static VOT_IGNORED := [17, 0xFFFFFFFF, 0xFFFFFFFE]  ; virtual, other, uninitialized
+    ; A TV's screen is a monitor device under the TV's own device, SWD\WiFiDirect\<address>#Miracast.
+    ; That device is in the Miracast class and is named as the Cast panel names the TV.
+    static MIRACAST_DEVICE := "i)^SWD\\WiFiDirect\\[^\\]+#Miracast$"
+    ; DllCall frees a DLL it loaded after each call, and a device node from cfgmgr32 is
+    ; only good while cfgmgr32 stays loaded, so it is loaded once and kept.
+    static CFGMGR := DllCall("LoadLibrary", "Str", "cfgmgr32", "Ptr")
+    ; Device properties read through the Configuration Manager (devpkey.h).
+    static KEYS := Map(
+        "Name", ["{b725f130-47ef-101a-a5f1-02608c9eebac}", 10],             ; DEVPKEY_NAME
+        "Parent", ["{4340a6c5-93fa-4706-972c-7b648008a5a7}", 8],            ; DEVPKEY_Device_Parent
+        "LastArrivalDate", ["{83da6326-97a6-4088-9453-a1923f573b29}", 102]) ; DEVPKEY_Device_LastArrivalDate
 
     __New(build) {
         this.build := build
@@ -27,30 +38,134 @@ class WindowsOs {
         return text
     }
 
-    ; {cable, cast, internal, count, readable}. cable covers HDMI and any other wired screen.
+    ; The screens Windows shows on now, each as {vot, parent}: its VideoOutputTechnology
+    ; and the device ID of its monitor device's parent.
     DisplayState() {
-        state := { cable: false, cast: false, internal: false, count: 0, readable: true }
+        screens := []
         try {
-            query := "SELECT VideoOutputTechnology, Active FROM WmiMonitorConnectionParams"
+            query := "SELECT InstanceName, VideoOutputTechnology, Active FROM WmiMonitorConnectionParams"
             for item in ComObjGet("winmgmts:\\.\root\wmi").ExecQuery(query) {
                 if !item.Active
                     continue
-                vot := item.VideoOutputTechnology & 0xFFFFFFFF
-                if WindowsOs.Has(WindowsOs.VOT_IGNORED, vot)
-                    continue
-                state.count += 1
-                if vot = WindowsOs.VOT_MIRACAST
-                    state.cast := true
-                else if WindowsOs.Has(WindowsOs.VOT_INTERNAL, vot)
-                    state.internal := true
-                else
-                    state.cable := true
+                ; The instance name is the monitor's device ID with _0 added.
+                monitor := RegExReplace(item.InstanceName, "_\d+$")
+                screens.Push({ vot: item.VideoOutputTechnology & 0xFFFFFFFF,
+                    parent: WindowsOs.Property(WindowsOs.Locate(monitor), "Parent") })
             }
         } catch {
-            state.readable := false
+            return WindowsOs.Classify([], false)
+        }
+        return WindowsOs.Classify(screens)
+    }
+
+    ; {cable, cast, internal, count, readable, castVot, castTv}. cable covers HDMI and any
+    ; other wired screen. A screen is casting when its parent is a Miracast device, or when it
+    ; reports VideoOutputTechnology 15. castVot is the value a casting screen reports, and
+    ; castTv the ID of its Miracast device, if it has one.
+    static Classify(screens, readable := true) {
+        state := { cable: false, cast: false, internal: false, count: 0, readable: readable, castVot: -1, castTv: "" }
+        for screen in screens {
+            miracast := RegExMatch(screen.parent, WindowsOs.MIRACAST_DEVICE)
+            if !miracast && WindowsOs.Has(WindowsOs.VOT_IGNORED, screen.vot)
+                continue
+            state.count += 1
+            if miracast || screen.vot = WindowsOs.VOT_MIRACAST {
+                state.cast := true
+                if state.castTv = "" {
+                    state.castVot := screen.vot
+                    state.castTv := miracast ? screen.parent : ""
+                }
+            } else if WindowsOs.Has(WindowsOs.VOT_INTERNAL, screen.vot) {
+                state.internal := true
+            } else {
+                state.cable := true
+            }
         }
         return state
     }
+
+    ; The device node for a device ID, including a device that is not connected now, or 0.
+    static Locate(deviceId) {
+        if deviceId = ""
+            return 0
+        ; CM_LOCATE_DEVNODE_PHANTOM finds a device Windows remembers but is not present.
+        if DllCall("cfgmgr32\CM_Locate_DevNodeW", "UInt*", &node := 0, "Str", deviceId, "UInt", 1, "UInt") != 0
+            return 0
+        return node
+    }
+
+    ; A device property as text, or a date as a FILETIME number. "" or 0 if it has none.
+    static Property(node, keyName) {
+        if !node
+            return ""
+        spec := WindowsOs.KEYS[keyName]
+        key := Buffer(20, 0)
+        DllCall("ole32\CLSIDFromString", "Str", spec[1], "Ptr", key, "Int")
+        NumPut("UInt", spec[2], key, 16)
+        size := 1024
+        data := Buffer(size, 0)
+        if DllCall("cfgmgr32\CM_Get_DevNode_PropertyW", "UInt", node, "Ptr", key, "UInt*", &propType := 0
+            , "Ptr", data, "UInt*", &size, "UInt", 0, "UInt") != 0
+            return keyName = "LastArrivalDate" ? 0 : ""
+        switch propType {
+            case 0x12: return StrGet(data, "UTF-16")              ; DEVPROP_TYPE_STRING
+            case 0x10: return NumGet(data, "Int64")               ; DEVPROP_TYPE_FILETIME
+        }
+        return keyName = "LastArrivalDate" ? 0 : ""
+    }
+
+    ; Device IDs Windows knows under one enumerator, such as DISPLAY, present or not.
+    static DeviceIds(enumerator) {
+        ids := []
+        if DllCall("cfgmgr32\CM_Get_Device_ID_List_SizeW", "UInt*", &length := 0, "Str", enumerator, "UInt", 1, "UInt") != 0
+            return ids
+        list := Buffer(length * 2 + 2, 0)
+        if DllCall("cfgmgr32\CM_Get_Device_ID_ListW", "Str", enumerator, "Ptr", list, "UInt", length, "UInt", 1, "UInt") != 0
+            return ids
+        offset := 0
+        while (id := StrGet(list.Ptr + offset, "UTF-16")) != "" {
+            ids.Push(id)
+            offset += (StrLen(id) + 1) * 2
+        }
+        return ids
+    }
+
+    ; The name of a TV from its Miracast device ID, the same text the Cast panel shows.
+    TvName(deviceId) => WindowsOs.Property(WindowsOs.Locate(deviceId), "Name")
+
+    ; Every TV this laptop has cast to, as [{name, id, arrival}]: each Miracast device with
+    ; a monitor device under it. A TV only found in the Cast panel has none. Windows keeps
+    ; both after the TV disconnects. arrival is when the TV's screen last appeared.
+    KnownTvs() {
+        found := Map()
+        for monitor in WindowsOs.DeviceIds("DISPLAY") {
+            node := WindowsOs.Locate(monitor)
+            parent := WindowsOs.Property(node, "Parent")
+            if !RegExMatch(parent, WindowsOs.MIRACAST_DEVICE)
+                continue
+            arrival := WindowsOs.Property(node, "LastArrivalDate")
+            if !found.Has(parent) || arrival > found[parent]
+                found[parent] := arrival
+        }
+        tvs := []
+        for id, arrival in found {
+            name := this.TvName(id)
+            if name != ""
+                tvs.Push({ name: name, id: id, arrival: arrival })
+        }
+        return tvs
+    }
+
+    ; The name of the TV whose screen appeared most recently, or "".
+    static NewestTv(tvs) {
+        newest := ""
+        for known in tvs
+            if !IsObject(newest) || known.arrival > newest.arrival
+                newest := known
+        return IsObject(newest) ? newest.name : ""
+    }
+
+    NewestKnownTv() => WindowsOs.NewestTv(this.KnownTvs())
 
     static Has(list, value) {
         for item in list
@@ -154,13 +269,21 @@ class WindowsOs {
 
     ; Presses Disconnect in the Cast panel. If there is none, switches to
     ; "PC screen only", which also ends a wireless display connection.
-    ; TODO: confirm both ways on a real connection, with the lid open and closed.
+    ; The panel can take a few seconds to fill in its list, so the button is looked for
+    ; for up to 4 seconds.
+    ; TODO: confirm the Disconnect button on a real connection, with the lid open and closed.
+    ; "PC screen only" did disconnect the TV.
     Disconnect(timeoutMs) {
         method := ""
         if panel := this.OpenCastPanel() {
-            try {
-                UIA.ElementFromHandle(panel).FindElement({ Name: "Disconnect", Type: "Button" }).Click()
-                method := "Cast panel"
+            deadline := A_TickCount + 4000
+            while method = "" && A_TickCount < deadline && WinExist("ahk_id " panel) {
+                try {
+                    UIA.ElementFromHandle(panel).FindElement({ Name: "Disconnect", Type: "Button" }).Click()
+                    method := "Cast panel"
+                } catch {
+                    Sleep(500)
+                }
             }
         }
         if method = "" {

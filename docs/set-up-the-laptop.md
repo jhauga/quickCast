@@ -67,7 +67,7 @@ Right-click the blue TV icon and choose **Setup check**. The quickCast screen op
 2. Press `Windows key + K`. A list of displays opens.
 3. Choose your TV. After a few seconds the laptop's screen appears on the TV.
 
-quickCast notes the name of the TV. From then on, pressing **Home** connects to it by itself. If you get a new TV, connect to it once the same way and quickCast follows.
+quickCast notes the name of the TV. From then on, pressing **Home** connects to it by itself. If you get a new TV, connect to it once the same way and quickCast follows. If this laptop cast to a TV before quickCast noted one, **Home** connects to the TV it cast to last.
 
 If you use an HDMI cable instead, plug it in and choose that input on the TV. quickCast sees the cable and uses it.
 
@@ -134,6 +134,8 @@ Streaming plays in your default web browser, the one the setup check lists. To h
 - Microsoft Edge: [Advanced Profanity Filter in Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lhnbdlbhcokmgpjenkjolnhdnkphnkam)
 
 Open the link in your default browser and choose **Add to Chrome** or **Get**. The filter works from a video's subtitles, so it can miss words the subtitles leave out. It is a help, not a guarantee.
+
+The other choice is a profanity filter bookmarklet, which Preset 1 starts on the episode it opens. [Play with a filter](play-with-a-filter.md) explains it. Use one or the other, not both.
 
 ## Using the laptop closed
 

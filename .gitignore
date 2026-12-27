@@ -18,11 +18,13 @@ out/
 *.elf
 *.map
 
-# Personal files, created from config/examples/ on first run
+# Personal files. The four .json files are created from config/examples/ on first run,
+# and bookmarklet.txt holds the filter that Preset 1 runs.
 config/settings.json
 config/apps.json
 config/bookmarks.json
 config/presets.json
+config/bookmarklet.txt
 
 # Files the app writes while saving or generating
 *.tmp.json

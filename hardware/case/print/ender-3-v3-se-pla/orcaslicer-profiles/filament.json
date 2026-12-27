@@ -1,0 +1,7 @@
+{
+  "type": "filament",
+  "from": "User",
+  "name": "quickCast Generic PLA",
+  "inherits": "Generic PLA @Creality Ender-3V3-all",
+  "version": "2.5.4.0"
+}

@@ -92,6 +92,8 @@ To watch what the remote sends without anything happening, set **Keys to Windows
 
 Those need the real remote. When you are ready, see [Build the remote](build-the-remote.md).
 
+To try quickCast on your TV with the on-screen remote first, see [Test with the TV](test-with-the-tv.md).
+
 ## If something goes wrong
 
 | What happens | What to do |

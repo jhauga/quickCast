@@ -1,0 +1,7 @@
+{
+  "type": "machine",
+  "from": "User",
+  "name": "quickCast Ender-3 V3 SE 0.4 nozzle",
+  "inherits": "Creality Ender-3 V3 SE 0.4 nozzle",
+  "version": "2.5.4.0"
+}

@@ -27,10 +27,14 @@ if !panel {
     Out("Cast panel did not take focus")
     ExitApp(1)
 }
-Sleep(1500)  ; let the TV list fill in
-
 Out("window: class=" WinGetClass(panel) " exe=" WinGetProcessName(panel) " title=" WinGetTitle(panel))
 root := UIA.ElementFromHandle(panel)
+; The TV list can take a few seconds to fill in.
+loop 20 {
+    try if root.FindElements({ Type: "ListItem" }).Length
+        break
+    Sleep(500)
+}
 found := 0
 for el in root.FindElements(UIA.TrueCondition) {
     try {

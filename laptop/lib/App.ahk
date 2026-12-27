@@ -1,7 +1,9 @@
 ; Starts quickCast, answers the screen's messages, and builds the state it shows.
 ; Options: --test-mode turns on test mode for this run, --windowed shows a small
-; window instead of full screen, --dev allows developer tools, and --self-test
-; runs the screen's own checks, prints the result and exits.
+; window instead of full screen, --dev allows developer tools, --self-test
+; runs the screen's own checks, prints the result and exits, and --screen-test
+; copies the shown window from the screen twice, prints the result and exits.
+; A test run leaves a running quickCast and its remote keys alone.
 
 class App {
     static version := ""
@@ -9,6 +11,7 @@ class App {
     static windowed := false
     static forceTest := false
     static selfTest := false
+    static screenTest := false
 
     static Start(args) {
         for arg in args {
@@ -17,8 +20,11 @@ class App {
                 case "--windowed": App.windowed := true
                 case "--test-mode": App.forceTest := true
                 case "--self-test": App.selfTest := true, App.windowed := true
+                case "--screen-test": App.screenTest := true, App.windowed := true
             }
         }
+        if !App.IsTestRun()
+            App.CloseOlderCopy()
         Paths.Init()
         OnError(ObjBindMethod(App, "OnUnexpected"))
         Log.Write("starting")
@@ -39,7 +45,8 @@ class App {
 
         Overlays.Init()
         Keys.Init(ObjBindMethod(Actions, "Event"))
-        Keys.Register()
+        if !App.IsTestRun()
+            Keys.Register()
         Keys.SetTestMode(App.forceTest || Json.IsTrue(Config.settings["testMode"]))
         App.Tray()
         OnExit(ObjBindMethod(App, "OnExitApp"))
@@ -48,24 +55,43 @@ class App {
         catch as e
             App.Fail("The quickCast screen could not start. WebView2 may be missing: " e.Message)
 
-        Tv.state := Os.DisplayState()
+        Tv.Update(Os.DisplayState())   ; notes the TV if quickCast starts while casting
         SetTimer(ObjBindMethod(Tv, "Poll"), 2000)
         SetTimer(ObjBindMethod(BrowserPage, "Track"), 2000)
         Log.Write("ready on " Os.name)
 
-        if App.selfTest {
-            SetTimer(() => App.Out("self-test: timed out") || ExitApp(3), -30000)
-            Screen.Show(false)
+        if App.IsTestRun() {
+            SetTimer(() => App.Out(App.TestName() ": timed out") || ExitApp(3), App.screenTest ? -60000 : -30000)
+            if App.selfTest
+                Screen.Show(false)
         } else {
             for problem in Config.problems
                 Note(problem, 8000)
         }
     }
 
+    static IsTestRun() => App.selfTest || App.screenTest
+
+    static TestName() => App.screenTest ? "screen-test" : "self-test"
+
+    ; What #SingleInstance Force would do: close a copy of quickCast.ahk that is already running.
+    static CloseOlderCopy() {
+        saved := DetectHiddenWindows(true)
+        for hwnd in WinGetList(A_ScriptFullPath " ahk_class AutoHotkey") {
+            if hwnd = A_ScriptHwnd
+                continue
+            pid := WinGetPID(hwnd)
+            WinClose(hwnd)
+            if ProcessWaitClose(pid, 3)
+                ProcessClose(pid)
+        }
+        DetectHiddenWindows(saved)
+    }
+
     static Fail(message) {
         Log.Write("cannot start: " message)
-        if App.selfTest {
-            App.Out("self-test: " message)
+        if App.IsTestRun() {
+            App.Out(App.TestName() ": " message)
             ExitApp(2)
         }
         MsgBox(message, "quickCast", "Iconx")
@@ -77,8 +103,8 @@ class App {
     ; A dialog cannot be answered with the remote, so errors are logged and shown as a note.
     static OnUnexpected(e, mode) {
         Log.Write("error: " e.Message " (" e.What ", " e.File ", line " e.Line ")")
-        if App.selfTest {
-            App.Out("self-test: error: " e.Message " (" e.What ", line " e.Line ")")
+        if App.IsTestRun() {
+            App.Out(App.TestName() ": error: " e.Message " (" e.What ", line " e.Line ")")
             ExitApp(2)
         }
         try Note("Something went wrong: " e.Message, 8000)
@@ -136,6 +162,8 @@ class App {
                 Screen.OnReady()
                 if App.selfTest
                     App.StartSelfTest()
+                if App.screenTest
+                    App.Later(() => App.RunScreenTest())
             case "openApp":
                 found := Config.FindById(Config.apps, msg["id"])
                 if IsObject(found)
@@ -150,6 +178,13 @@ class App {
             case "deleteBookmark":
                 Library.Delete(msg["id"])
                 Screen.SendState()
+            case "setPlayBookmarkFrom":
+                from := Config.FindById(Config.bookmarks, msg["id"])
+                if IsObject(from) && (problem := Library.SetPlay(from["title"], from["url"])) != ""
+                    Note(problem, 8000)
+            case "setPlayBookmarkUrl":
+                if (problem := Library.SetPlay(msg["url"], msg["url"])) != ""
+                    Note(problem, 8000)
             case "runPreset":
                 slot := msg["slot"]
                 App.Later(() => Presets.Run(slot))
@@ -302,5 +337,39 @@ class App {
         ; Exit from a timer, not from inside the WebView2 callback, so the process closes cleanly.
         code := ok && bridgeOk ? 0 : 1
         SetTimer(() => ExitApp(code), -200)
+    }
+
+    ; --screen-test: opens the real window on Home, copies it from the screen, then
+    ; hides it, opens it again and copies it again. WebView2 draws nothing in a window
+    ; it was not told is visible, and the copy is then one flat color.
+    static RunScreenTest() {
+        Screen.Go("home")
+        ok := true
+        loop 2 {
+            if A_Index = 2 {
+                Screen.Hide()
+                Sleep(500)
+            }
+            Screen.Show()
+            WinSetAlwaysOnTop(true, "ahk_id " Screen.gui.Hwnd)   ; nothing may cover what is copied
+            Sleep(2000)
+            picture := Paths.data "\screen-test-" A_Index ".png"
+            colors := App.CopyScreen(picture)
+            App.Out(Format("screen-test: picture {1} has {2} colors: {3}", A_Index, colors, picture))
+            ok := ok && colors > 1
+        }
+        Screen.Hide()
+        App.Out("screen-test: " (ok ? "passed" : "FAILED, a picture was one flat color or was not taken"))
+        SetTimer(() => ExitApp(ok ? 0 : 1), -200)
+    }
+
+    ; Copies the quickCast window from the screen to a PNG file with tools\screen-picture.ps1.
+    ; Returns how many colors it holds, or 0 if no copy was made.
+    static CopyScreen(picture) {
+        WinGetPos(&x, &y, &w, &h, "ahk_id " Screen.gui.Hwnd)
+        script := Paths.root "\tools\screen-picture.ps1"
+        text := Os.impl.RunCapture(Format('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{1}" {2} {3} {4} {5} "{6}"'
+            , script, x, y, w, h, picture), 30)
+        return RegExMatch(text, "m)^colors (\d+)", &m) ? Integer(m[1]) : 0
     }
 }

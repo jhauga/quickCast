@@ -131,3 +131,85 @@ still be found by name.
 - [x] Plain-language guide to trying quickCast without the remote, linked from the
   README and the website
   - From: Phase 9: Emulator Checks
+- [x] Record the results in `docs/developers.md`, and list every remaining `TODO:`
+  - From: Phase 9: Emulator Checks
+- [x] Record the owner's answers to decisions 3 and 7 in the decisions file
+  - From: Phase 10: Owner Decisions, Second Round
+- [x] A second board for the breadboards, so the remote keeps the thin case: the
+  parts list with every price and stock checked and dated, `PLAN.md`, and the
+  breadboard and build guides
+  - From: Phase 10: Owner Decisions, Second Round
+- [x] Create the public GitHub repository `quickCast` and add it as `origin`, without
+  pushing, and fill in the project page address in the guides and `package.json`
+  - From: Phase 10: Owner Decisions, Second Round
+- [x] Check: host-side tests for debounce and key map pass, and the firmware builds in
+  CI
+  - Passed 2026-12-26 on the owner's laptop: `tests/host/` with MinGW g++ 5.1
+    (`keymap.h` and 40 firmware logic checks), and both PlatformIO environments
+  - Passed 2026-12-27 in the first CI run: `tests/host/` with `g++` on Linux, and
+    both PlatformIO environments
+  - From: Phase 4: Firmware
+- [x] GitHub Pages is live, once the owner approves
+  - Approved in decision 3. The public repository `jhauga/quickCast` was created on
+    2026-12-27, empty, and is the `origin` remote
+  - Done 2026-12-27: `main` pushed after the owner's first commit, and Pages turned on
+    for `/docs`. The website answers at <https://jhauga.github.io/quickCast/>
+  - From: Phase 6: Polish
+- [x] Push the owner's first commit to `origin` and turn on GitHub Pages for `/docs`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Make the link check count only files Git would publish, and drop the README's
+  link to the unpublished `PLAN.md`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Download AutoHotkey in the Windows CI job from its GitHub release, checked
+  against the same SHA-256
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Record the first CI run's results in `docs/developers.md`
+  - From: Phase 11: Publishing and the First CI Run
+- [x] Build the on-screen remote with the CI runner's gcc 15.2, which stopped the
+  Windows job: the function pointer cast in `esp32/emulator/src/remote_window.cpp`
+  - From: Phase 12: The Windows CI Job
+- [x] Retry replacing a file for about a second when safe saving finds it held by
+  another program, such as a virus scanner, with tests for a short and a long hold
+  - From: Phase 12: The Windows CI Job
+- [x] Keep the files and log lines of `tests/ahk/run.ahk` out of quickCast's real data
+  folder
+  - From: Phase 12: The Windows CI Job
+- [x] Record the second CI run's results, and how to build with the runner's
+  compiler, in `docs/developers.md`
+  - From: Phase 12: The Windows CI Job
+- [x] Set the WebView2 controller visible when the quickCast screen opens and hidden
+  when it closes, with a test that copies the real window from the screen after it
+  opens the first and the second time, and fails on one flat color
+  - From: Phase 13: Fix the First Try with the TV
+- [x] Count a screen as casting when its monitor device's parent is a `Miracast`
+  device, with `VideoOutputTechnology` 15 as a second sign, and log the value the TV
+  reports
+  - From: Phase 13: Fix the First Try with the TV
+- [x] Read the TV's name from its `Miracast` device once, when a wireless screen
+  appears, with the Cast panel as the fallback
+  - From: Phase 13: Fix the First Try with the TV
+- [x] With no TV noted, use the TV this laptop cast to last, and check connecting and
+  disconnecting by name against the Cast panel's real list
+  - From: Phase 13: Fix the First Try with the TV
+- [x] Tests with made-up screens, and **Spike results**, **Emulator results** and the
+  connection spikes brought up to date, with no TV name, device ID or address
+  committed
+  - From: Phase 13: Fix the First Try with the TV
+- [x] Part 1 of `docs/test-with-the-tv.md`, no TV needed: every button step with what
+  appears after it, and the Cast panel closed when connecting fails or is stopped, so
+  the remote's buttons reach **Continue on laptop**
+  - From: Phase 14: Test with the TV
+- [x] Part 2, with the TV: connect once, disconnect, reconnect with **Home**, an episode
+  full screen for 5 minutes, picture and sound noted separately, and **Home** held to
+  disconnect, with an HDMI cable if the picture is black
+  - From: Phase 14: Test with the TV
+- [x] Part 3, lid closed: it needs a Bluetooth mouse, or waits for the real remote
+  - From: Phase 14: Test with the TV
+- [x] How to restart quickCast after an update, and a results table for the Phase 0
+  casting test and the open Phase 2 checks, filled in off GitHub, with generic names
+  only
+  - From: Phase 14: Test with the TV
+- [x] Link the guide from `README.md`, `docs/index.md`,
+  `docs/try-without-the-remote.md` and the website's menu, and add it to the marker
+  test in `tests/docs.test.mjs`
+  - From: Phase 14: Test with the TV

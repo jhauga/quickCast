@@ -115,7 +115,7 @@ describe("apps, bookmarks and presets", () => {
 
   it("reject a preset that opens an app not on the list", () => {
     const presets = example("presets");
-    presets.presets[0].steps[1].app = "unknownApp";
+    presets.presets[0].steps.push({ do: "openApp", app: "unknownApp" });
     const errors = validatePresets(presets, { apps: example("apps"), bookmarks: example("bookmarks") });
     assert.ok(errors.some((e) => e.includes('no app with id "unknownApp"')));
   });

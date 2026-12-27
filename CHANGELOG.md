@@ -2,6 +2,93 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.9.0] - 2026-12-27
+
+### Added
+
+- G-code for a Creality Ender 3 V3 SE with a 0.4 mm nozzle and PLA, in `hardware/case/print/ender-3-v3-se-pla/`: `quickcast-test-piece.gcode`, about 17 minutes and 4.75 g, and `quickcast-case.gcode`, the tray and lid on one plate, about 3 hours 19 minutes and 84 g. Sliced with OrcaSlicer 2.5.4 and its own Ender-3 V3 SE profiles, with 6 walls so the plastic around each thread is solid.
+- `print-files.json`, which records the slicer, the profiles and the SHA-256 of each G-code file and of the STL files it was sliced from. `npm run check:case` fails when they no longer match.
+- The profiles used, as user profiles that inherit from OrcaSlicer's, in `orcaslicer-profiles/`.
+- A printing section in `hardware/case/README.md`: which file, which printer, nozzle and plastic, the test piece first, levelling, the memory card from Creality's manual, the time and plastic, and not to use the files on any other printer.
+- How the files were made and checked, and how to slice them again, under **Print files** in `docs/developers.md`.
+
+### Changed
+
+- The parts list gives the plastic the slicer reports for the case. Git keeps G-code files byte for byte.
+
+## [1.0.0-alpha.0.8.0] - 2026-12-27
+
+### Added
+
+- `hardware/case/quickcast-test-piece.stl`: a corner of the tray with one screw recess, and a corner of the lid with one threaded post and one button socket, to print before the case. Its preview is in the case guide and the build guide.
+- The case's screw: M8 x 1.25 x 10 mm button head socket cap screws, Fastener SuperStore 227436, $31.16 for a carton of 100 on 2026-12-27, turned with a 5 mm hex key. The parts list, the case guide and the build guide name it.
+- Fit checks for the screws: the thread is a whole number of turns, at least 2 mm of plastic around each thread and under each head, at least 1.2 mm over the end of each thread, the tip stops short of the end of the thread, each screw is 2 mm from the battery and clear of the board, buttons, switch, USB-C opening and standoffs, and each part fits a 220 x 220 mm bed.
+- `npm run check:case` checks that each STL file is closed.
+
+### Changed
+
+- The case's threads are printed: three M8 x 1.25 threads, 7 turns long, in posts under the lid, with a 45-degree entry and a closed end. Each screw head sits in a recess 0.2 mm inside the back, with bridging steps over it so it prints without supports. Three screws replace five.
+- The case is now 76 x 194.2 x 17.3 mm, 11.5 mm longer and 3.65 mm thicker, to fit the screw posts and their heads.
+- The case is built with Manifold (`manifold-3d`) in place of JSCAD, whose STL files were not closed. JSCAD is no longer a dependency.
+- The parts total is $75.41 with the screws. The M2.5 screw set is off the parts list.
+
+## [1.0.0-alpha.0.7.0] - 2026-12-27
+
+### Added
+
+- Presets for watching a show with a profanity filter: **Play bookmark** opens the play bookmark, runs the filter bookmarklet on its page and makes the video full screen, and **Update play bookmark** makes the page that is playing the new play bookmark. They are the example Presets 1 and 2.
+- The step `runBookmarklet`: it runs only `config/bookmarklet.txt`, which must start with `javascript:`, on the page the preset opened, once that page has loaded. It puts the text into the browser's address bar with UI Automation and presses Enter in that window only. If the filter's badge is already on the page it does nothing, it fails if the badge never appears, and it passes on the filter's request for captions as a note.
+- The step `savePlayBookmark`: it saves the address of the page in front, read at that moment, in a window or in full screen, and changes nothing if it cannot read one.
+- `fullScreen` takes a key to press in the page first, such as `f` for a video player, and presses F11 if the window is not full screen after it.
+- The play bookmark on the Presets screen, set from a saved bookmark or a typed address.
+- `config/examples/bookmarklet.txt`, which filters nothing and says so on the page.
+- `docs/play-with-a-filter.md`, linked from the README, the website's home page and menu, `docs/set-up-the-laptop.md` and `docs/test-with-the-tv.md`.
+- How the bookmarklet runs, tried with a 53,699 character filter, under **Spike results** in `docs/developers.md`.
+
+### Changed
+
+- The example bookmarks hold only the play bookmark.
+- `fullScreen` sends F11 to the window that was in front when the step began, so the key never reaches another window.
+- Git ignores `config/bookmarklet.txt`.
+
+## [1.0.0-alpha.0.6.6] - 2026-12-27
+
+### Added
+
+- `docs/test-with-the-tv.md`: a plain-language guide to testing quickCast on a TV with the laptop and the on-screen remote. Part 1 needs no TV, Part 2 connects, plays an episode and disconnects, and Part 3 tries the lid closed. It ends with a results table. The README, the website's home page and menu, and `docs/try-without-the-remote.md` link to it.
+
+### Changed
+
+- The emulator's README says that its `capture` step copies quickCast's screen with what WebView2 draws.
+
+### Fixed
+
+- When connecting failed or was stopped, the Cast panel stayed in front, so the remote's arrows and **OK** went to the Cast panel's list instead of **Continue on laptop**, and **OK** could choose a TV there. quickCast now closes the Cast panel and brings its own screen back in front.
+- The check that F23 alone runs Preset 2 read the laptop's real keyboard, so it failed when a modifier key was held on the laptop during the run.
+
+## [1.0.0-alpha.0.6.5] - 2026-12-27
+
+### Added
+
+- With no TV noted yet, **Home** connects to the TV this laptop cast to last. Only a TV this laptop has cast to is used, never one that only appears in the Cast panel.
+- The TV's name is read from its `Miracast` device as it connects, however it was connected, and when quickCast starts while casting. The Cast panel is still read if there is no such device.
+- The log records the `VideoOutputTechnology` value a wireless display reports as it connects.
+- `--screen-test` for `quickCast.ahk`, and `tools/screen-picture.ps1`, which copies the shown window from the screen. `npm test` runs it, and fails if the window shows one flat color after it opens the first or the second time.
+- Tests with made-up screens: a wireless display with a value other than 15, HDMI, both at once, two known TVs, and a name with a quote mark.
+- **First try with the TV** in `docs/developers.md`.
+
+### Changed
+
+- **Spike results** in `docs/developers.md` record the Cast panel's real list and the TV's devices, checked with the TV on. The finding under **Emulator results** that a copy of the screen gives only the window's background is corrected: it was the blank screen fault.
+- Disconnecting waits up to 4 seconds for the Cast panel's `Disconnect` button, because the panel can be slow to fill in its list.
+- `tools/spikes/display-state.ps1` shows the device above each screen and the TVs this laptop has cast to, and `tools/spikes/cast-panel.ahk` waits for the TV list to fill in.
+
+### Fixed
+
+- The quickCast screen was an empty dark blue page. WebView2 was never told the window was showing, so it drew nothing. Opening and hiding the screen now tells it.
+- A TV that does not report `VideoOutputTechnology` 15 while casting was taken for a cable, so quickCast never noted it and **Home** could not reconnect it. A screen under a `Miracast` device now counts as casting, with 15 as a second sign.
+- `npm test` closed a quickCast that was already running from the same folder. A test run now leaves it, and the remote's keys, alone.
+
 ## [1.0.0-alpha.0.6.4] - 2026-12-27
 
 ### Added

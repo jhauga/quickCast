@@ -15,6 +15,12 @@
     "deleteBookmark": {
       "id": "id"
     },
+    "setPlayBookmarkFrom": {
+      "id": "id"
+    },
+    "setPlayBookmarkUrl": {
+      "url": "url"
+    },
     "runPreset": {
       "slot": "slot"
     },

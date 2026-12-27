@@ -2,18 +2,21 @@
 
 ## Current
 
-- [x] Build the on-screen remote with the CI runner's gcc 15.2, which stopped the
-  Windows job: the function pointer cast in `esp32/emulator/src/remote_window.cpp`
-  - From: Phase 12: The Windows CI Job
-- [x] Retry replacing a file for about a second when safe saving finds it held by
-  another program, such as a virus scanner, with tests for a short and a long hold
-  - From: Phase 12: The Windows CI Job
-- [x] Keep the files and log lines of `tests/ahk/run.ahk` out of quickCast's real data
-  folder
-  - From: Phase 12: The Windows CI Job
-- [x] Record the second CI run's results, and how to build with the runner's
-  compiler, in `docs/developers.md`
-  - From: Phase 12: The Windows CI Job
+- [x] Download the OrcaSlicer 2.5.4 portable zip into `.tmp/` and stop if its SHA-256
+  does not match
+  - From: Phase 16: Print Files
+- [x] Slice with OrcaSlicer's own Ender-3 V3 SE profiles, with no `post_process`, the
+  threads upright and the posts solid, with 6 walls
+  - From: Phase 16: Print Files
+- [x] `quickcast-test-piece.gcode` and `quickcast-case.gcode` in
+  `hardware/case/print/ender-3-v3-se-pla/`, the tray and lid on one plate, each checked
+  with `check-gcode.py` with limits from the profile and Creality's own firmware source
+  - From: Phase 16: Print Files
+- [x] Record the SHA-256 of the STL files each G-code file was made from, and make
+  `npm run check` fail when they no longer match
+  - From: Phase 16: Print Files
+- [x] A plain-language printing section in `hardware/case/README.md`
+  - From: Phase 16: Print Files
 
 ## Phase 0: Casting Test
 
@@ -38,22 +41,30 @@ version update.
 
 The three spikes on connecting, detecting and disconnecting a TV. They were queued into
 `## Current` on 2026-12-26 and are held here again: the parts that need no TV are done
-and recorded under **Spike results** in `docs/developers.md`, and the rest needs the
-owner's TV. `tools/spikes/README.md` has the steps.
+and recorded under **Spike results** in `docs/developers.md`, and on 2026-12-27 the
+Cast panel's list and the TV's devices were checked with the TV on. The rest needs the
+TV connected. `tools/spikes/README.md` has the steps.
 
 - [ ] Spike: open the Cast panel and connect to a TV by its saved name, including a
   name that contains a quote mark (`"`). Record the result in `docs/developers.md`
-  - Waiting for the owner: run `tools/spikes/cast-panel.ahk` with the TV on, then
-    with `QUICKCAST_TV` set to its name
+  - Checked 2026-12-27 with the TV on but not connected: quickCast's own code finds
+    the TV's item in the real Cast panel list by a name with a quote mark, and the
+    item can be chosen without a mouse
+  - Waiting for the owner: press **Home** with the TV on and not connected, and see it
+    connect without a click
 - [ ] Spike: tell apart no TV, HDMI and casting from Windows display information, and
   read the name of a wireless display at the moment it connects, including when the
   owner connected by hand. Record the result in `docs/developers.md`
+  - Found 2026-12-27: the TV does not report 15 while casting. quickCast now goes by
+    the `Miracast` device above the TV's screen, and reads the TV's name from it
   - Waiting for the owner: run `tools/spikes/display-state.ps1` while casting and
-    with HDMI, and check that the connected Cast panel item shows `Connected`
+    with HDMI, note the value the TV reports in the log, and check that the connected
+    Cast panel item shows `Connected`
 - [ ] Spike: disconnect from a wireless display without a mouse. Record the result in
   `docs/developers.md`
+  - Done 2026-12-27: PC screen only disconnected the TV
   - Waiting for the owner: run `tools/spikes/cast-panel.ahk` with
-    `QUICKCAST_DISCONNECT=1` while casting
+    `QUICKCAST_DISCONNECT=1` while casting, to try the Cast panel's Disconnect button
 
 ### Browser Spikes
 
@@ -127,9 +138,9 @@ is a patch version update, applied on 2026-12-26 from `1.0.0-alpha.0.3.0` to
   screw tips
   - Done ahead of the test fit: rounded ribs on three sides of the battery space, and
     a fit check that keeps every screw post 2 mm and every standoff 2 mm from it
-  - Waiting for the owner: print the first case, and measure the buttons and switch.
-    The case stays thin: decision 7 put the pin strips on a second board that stays
-    on the breadboards
+  - Waiting for the owner: print the test piece, then the case, and measure the buttons
+    and switch. The case needs no room for pin strips: decision 7 put them on a second
+    board that stays on the breadboards
 - [ ] Owner: complete the checklist on battery power
 
 ## Phase 6: Polish
@@ -201,41 +212,145 @@ a moment. The work fixes both and tests them, so it is a patch version update, f
 `## Current` on 2026-12-27. Whether the job passes waits for the owner to commit the
 fix.
 
+## Phase 13: Fix the First Try with the TV
+
+The two faults the owner found when trying quickCast with the on-screen remote and the
+TV on 2026-12-27: the quickCast screen was an empty dark blue page, and **Home** opened
+the Cast panel but never connected by itself. The work fixes both and tests them, so it
+is a patch version update, from `1.0.0-alpha.0.6.4` to `1.0.0-alpha.0.6.5`. Five
+items were queued into `## Current` on 2026-12-27. The open items need the owner's TV
+or a restart and add notes only, so they apply no further version update.
+
+- [ ] Check: **Home** reconnects the TV without a click, and holding **Home**
+  disconnects it
+  - Waiting for the owner: restart quickCast so it loads the fix, then press **Home**
+    with the TV on and not connected, and hold **Home** while it is connected
+- [ ] Check that the TV's `Miracast` device and its monitor device are still listed
+  after a restart, so **Home** finds the TV when none is noted yet
+  - Waiting for the owner: restart the laptop, run `tools/spikes/display-state.ps1`
+    and look for the TV under "TVs this laptop has cast to"
+
+## Phase 14: Test with the TV
+
+A plain-language guide, `docs/test-with-the-tv.md`, to testing quickCast on a TV with
+the laptop and the on-screen remote, before the real remote exists. Checking Part 1
+found that a failed connection left the Cast panel in front, where the remote's **OK**
+could choose a TV, so quickCast now closes it. The work adds a guide and fixes that, so
+it is a patch version update, applied on 2026-12-27 from `1.0.0-alpha.0.6.5` to
+`1.0.0-alpha.0.6.6`. Five items were queued into `## Current` on 2026-12-27. The
+open check needs the laptop free for a few minutes, or the owner, and adds notes only.
+
+- [ ] Check: run every step of Part 1 on this laptop and match the words on screen
+  - Passed 2026-12-27 on the quickCast screen's own code in a headless browser, fed
+    the messages the laptop program sends: every box, screen title, highlight and
+    corner label Part 1 names. The notes at the bottom of the screen come from
+    `laptop/lib/` and are checked against the code
+  - Not run on the laptop's own screen: it was in use during the run, and Part 1 takes
+    the whole screen and sends keys to the window in front. Waiting for an idle laptop,
+    or for the owner to follow Part 1
+
+## Phase 17: Play a Bookmark with the Profanity Filter
+
+**Preset 1** opens the saved play bookmark, runs the owner's profanity filter
+bookmarklet on its page and makes the video full screen. **Preset 2** makes the page
+playing the new play bookmark. The owner's real values are in decision 11 and never go
+in a committed file. It adds two preset steps, a screen and a guide, so it is a minor
+version update, applied on 2026-12-27 from `1.0.0-alpha.0.6.6` to `1.0.0-alpha.0.7.0`.
+It was planned before Phase 15, but ran after it. Five items were queued into
+`## Current` on 2026-12-27.
+
+- [ ] Check: on the test page, Preset 1 opens the bookmark, the badge appears, a word on
+  the filter's list mutes the video, and the window goes full screen. Running Preset 1
+  twice leaves the filter on. Preset 2 saves the address in a window and in full screen,
+  and changes nothing when the address cannot be read
+  - Passed 2026-12-27 with quickCast's own steps in a scratch Chrome profile on a local
+    test page: 16 checks, including the second run on the same page, a page without
+    captions, and the F11 fallback. Preset 2 changing nothing was tried with the browser
+    not in front, which is when quickCast cannot read the address
+- [ ] Owner: the same on Netflix, signed in. Restart quickCast first if it was started
+  before this phase
+
+## Phase 15: Case with Printed Threads
+
+The owner's answer to decision 9: M8 x 1.25 threads printed in the lid's posts in place
+of the M2.5 pilot holes, with recessed screw heads, a test piece and more fit checks. The
+STL files from the earlier design were not closed, so the case is now built with
+Manifold. It changes the case design and adds a printable part, so it is a minor version
+update, applied on 2026-12-27 from `1.0.0-alpha.0.7.0` to `1.0.0-alpha.0.8.0`. It ran
+before Phase 17, out of the planned order, so its version was moved to follow Phase 17's
+before either was committed. Five items were queued into `## Current` on 2026-12-27. The
+open items need a CI run or the owner's printer, and add notes only.
+
+- [ ] Check: `check-stl.py` passes on all three STL files, `npm run check` passes,
+  and the STL files match the design on Linux in CI
+  - Passed 2026-12-27: `check-stl.py` on all three files (closed, manifold, outward,
+    1, 1 and 2 shells, no zero-area facets, inside 220 x 220 mm), and `npm run check`
+  - Passed 2026-12-27 on Linux outside CI: `npm run check:case` on Ubuntu 24.04 under
+    WSL, Node.js 22.24.0, against STL files written on Windows
+  - Waiting for the next CI run, after the owner commits and pushes
+- [ ] Owner: print the test piece and record whether the screw turns and the button fits,
+  and any change to `screw.hole`, `plungerHole` or `frameDepth`
+
+## Phase 16: Print Files
+
+G-code for the owner's Creality Ender 3 V3 SE with a 0.4 mm nozzle and PLA, from
+decision 8, sliced with OrcaSlicer 2.5.4 from its GitHub release, and a printing section
+in the case guide. It adds print files and a check that they match the STL files, so it
+is a minor version update, applied on 2026-12-27 from `1.0.0-alpha.0.8.0` to
+`1.0.0-alpha.0.9.0`. Five items were queued into `## Current` on 2026-12-27. Printing
+is for the owner. No file was sent to a printer.
+
+- [ ] Check: the full result of the G-code check, with every FAIL fixed and every
+  UNVERIFIED line listed
+  - Done 2026-12-27: no FAIL in either file after M201, M203, M204 and M205 were
+    checked in Creality's firmware source and allowed. UNVERIFIED in both: heat (the
+    waits only heat), and bounds and extrusion (the profile's start code runs before
+    `G21`). The full result is under **Print files** in `docs/developers.md`
+  - Waiting for the owner: start each print with the printer switched on fresh and cool,
+    after levelling the bed
+- [ ] Owner: print `quickcast-test-piece.gcode`, then `quickcast-case.gcode`, and
+  record the real time and how the parts fit
+
 ## Complete
 
-> 47 earlier items in `TODO-archive.md`, newest last.
+> 71 earlier items in `TODO-archive.md`, newest last.
 
-- [x] Record the results in `docs/developers.md`, and list every remaining `TODO:`
-  - From: Phase 9: Emulator Checks
-- [x] Record the owner's answers to decisions 3 and 7 in the decisions file
-  - From: Phase 10: Owner Decisions, Second Round
-- [x] A second board for the breadboards, so the remote keeps the thin case: the
-  parts list with every price and stock checked and dated, `PLAN.md`, and the
-  breadboard and build guides
-  - From: Phase 10: Owner Decisions, Second Round
-- [x] Create the public GitHub repository `quickCast` and add it as `origin`, without
-  pushing, and fill in the project page address in the guides and `package.json`
-  - From: Phase 10: Owner Decisions, Second Round
-- [x] Check: host-side tests for debounce and key map pass, and the firmware builds in
-  CI
-  - Passed 2026-12-26 on the owner's laptop: `tests/host/` with MinGW g++ 5.1
-    (`keymap.h` and 40 firmware logic checks), and both PlatformIO environments
-  - Passed 2026-12-27 in the first CI run: `tests/host/` with `g++` on Linux, and
-    both PlatformIO environments
-  - From: Phase 4: Firmware
-- [x] GitHub Pages is live, once the owner approves
-  - Approved in decision 3. The public repository `jhauga/quickCast` was created on
-    2026-12-27, empty, and is the `origin` remote
-  - Done 2026-12-27: `main` pushed after the owner's first commit, and Pages turned on
-    for `/docs`. The website answers at <https://jhauga.github.io/quickCast/>
-  - From: Phase 6: Polish
-- [x] Push the owner's first commit to `origin` and turn on GitHub Pages for `/docs`
-  - From: Phase 11: Publishing and the First CI Run
-- [x] Make the link check count only files Git would publish, and drop the README's
-  link to the unpublished `PLAN.md`
-  - From: Phase 11: Publishing and the First CI Run
-- [x] Download AutoHotkey in the Windows CI job from its GitHub release, checked
-  against the same SHA-256
-  - From: Phase 11: Publishing and the First CI Run
-- [x] Record the first CI run's results in `docs/developers.md`
-  - From: Phase 11: Publishing and the First CI Run
+- [x] M8 x 1.25 threads modeled in the lid's posts: 0.3 mm over nominal, 2.35 mm of
+  plastic around each, a 45-degree entry, 7 whole turns and a closed end, with three
+  screws in place of five
+  - From: Phase 15: Case with Printed Threads
+- [x] Each screw head in a recess 0.2 mm inside the back, every screw at least 2 mm from
+  the battery and clear of the board, buttons, switch and USB-C opening, the case grown
+  to 76 x 194.2 x 17.3 mm, and each part inside a 220 x 220 mm bed
+  - From: Phase 15: Case with Printed Threads
+- [x] One real M8 screw, with its shop link, price and the stock the page shows, dated,
+  in `hardware/parts-list.md`, `hardware/case/README.md` and
+  `docs/build-the-remote.md`, with the 5 mm hex key, the M2.5 set removed and the
+  totals corrected
+  - From: Phase 15: Case with Printed Threads
+- [x] `hardware/case/quickcast-test-piece.stl`, and fit checks for the thread length,
+  the plastic around the thread and under the head, and the distance to the battery
+  - From: Phase 15: Case with Printed Threads
+- [x] The STL files and preview images rebuilt with Manifold, so they are closed, and
+  `docs/build-the-remote.md` with the test piece printed first
+  - From: Phase 15: Case with Printed Threads
+- [x] Try the ways to run a bookmarklet, in Chrome with a scratch profile and a local
+  test page, with the full 53,699 character filter, and record what worked in
+  `docs/developers.md`
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] The play bookmark, `playBookmark`, opened by Preset 1 and set on the Presets
+  screen, and the new step `savePlayBookmark` for Preset 2, using only an address read
+  at that moment
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] The new step `runBookmarklet`: only `config/bookmarklet.txt`, only on an http or
+  https page, once per page, failing if the badge never appears, with the captions note,
+  and `fullScreen` with a page key and F11 as the fallback
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] This computer: `config/bookmarklet.txt` ignored before it was made, its SHA-256
+  checked, copies kept, Presets 1 and 2 and `playBookmark` set as decision 11 says, and
+  the owner's quickCast closed first so its older copy could not be saved over them
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] The examples, schema, `Validate.ahk`, Presets screen and tests for the new
+  steps, and `docs/play-with-a-filter.md`, linked from the README, the website and
+  both guides
+  - From: Phase 17: Play a Bookmark with the Profanity Filter

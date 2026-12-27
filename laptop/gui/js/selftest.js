@@ -29,6 +29,7 @@ function screens(app) {
     ["Home", () => {}],
     ["Bookmarks", () => app.push({ id: "bookmarks" })],
     ["Presets", () => app.push({ id: "presets" })],
+    ["Play bookmark", () => (app.push({ id: "presets" }), app.push({ id: "playBookmark" }))],
     ["Preset 1", () => app.push({ id: "preset", slot: 1 })],
     ["Empty preset", () => app.push({ id: "preset", slot: 3 })],
     ["Add a step", () => app.push({ id: "stepPicker", slot: 1 })],

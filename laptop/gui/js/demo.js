@@ -38,7 +38,7 @@ export function demoState() {
       { id: "notepad", name: "Notepad", type: "program", available: true },
     ],
     bookmarks: [
-      { id: "exampleShow", title: "Example Show, Season 1, Episode 1", url: "https://www.example.com/watch/12345", savedAt: "2026-01-01T20:00:00Z" },
+      { id: "playBookmark", title: "Example Show, Season 1, Episode 1", url: "https://www.example.com/watch/12345", savedAt: "2026-01-01T20:00:00Z" },
       { id: "exampleMovie", title: "Example Movie", url: "https://www.example.com/watch/67890", savedAt: "2026-01-02T20:00:00Z" },
       { id: "exampleNews", title: "Example News Live", url: "https://news.example.org/live", savedAt: "2026-01-03T19:30:00Z" },
       { id: "exampleCooking", title: "Example Cooking, Episode 4", url: "https://video.example.com/cooking/4", savedAt: "2026-01-04T18:00:00Z" },
@@ -47,23 +47,17 @@ export function demoState() {
     presets: [
       {
         slot: 1,
-        name: "Movie night",
+        name: "Play bookmark",
         steps: [
-          { do: "connectTv", timeoutSeconds: 30 },
-          { do: "openApp", app: "netflix" },
-          { do: "waitForWindow", titleContains: "Netflix", timeoutSeconds: 20 },
-          { do: "fullScreen" },
-          { do: "checkSubtitles", timeoutSeconds: 10 },
+          { do: "openBookmark", bookmark: "playBookmark" },
+          { do: "runBookmarklet", timeoutSeconds: 45 },
+          { do: "fullScreen", key: "f", timeoutSeconds: 10 },
         ],
       },
       {
         slot: 2,
-        name: "Keep watching",
-        steps: [
-          { do: "connectTv", timeoutSeconds: 30 },
-          { do: "openBookmark", bookmark: "exampleShow" },
-          { do: "fullScreen" },
-        ],
+        name: "Update play bookmark",
+        steps: [{ do: "savePlayBookmark" }],
       },
     ],
     buttons: DEMO_BUTTONS,
@@ -154,6 +148,14 @@ export class DemoHost {
       case "renameBookmark":
         this.data.bookmarks.find((b) => b.id === message.id).title = message.title;
         return this.push();
+      case "setPlayBookmarkFrom":
+      case "setPlayBookmarkUrl": {
+        const from = this.data.bookmarks.find((b) => b.id === message.id);
+        const url = from ? from.url : message.url;
+        const play = { id: "playBookmark", title: from ? from.title : url, url, savedAt: new Date().toISOString() };
+        this.data.bookmarks = [play, ...this.data.bookmarks.filter((b) => b.id !== "playBookmark")];
+        return this.push();
+      }
       case "deleteBookmark":
         this.data.bookmarks = this.data.bookmarks.filter((b) => b.id !== message.id);
         return this.push();

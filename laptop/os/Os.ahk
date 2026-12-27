@@ -27,6 +27,8 @@ class Os {
     static IsCastPanelActive() => Os.impl.IsCastPanelActive()
     static ConnectByName(name, timeoutMs) => Os.impl.ConnectByName(name, timeoutMs)
     static ReadConnectedSinkName() => Os.impl.ReadConnectedSinkName()
+    static TvName(deviceId) => Os.impl.TvName(deviceId)
+    static NewestKnownTv() => Os.impl.NewestKnownTv()
     static Disconnect(timeoutMs) => Os.impl.Disconnect(timeoutMs)
     static DefaultBrowser() => Os.impl.DefaultBrowser()
     static WirelessDisplaySupport() => Os.impl.WirelessDisplaySupport()
