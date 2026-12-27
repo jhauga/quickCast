@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast app list",
+  "description": "What Home can open. Only http and https pages open, and only programs listed here start.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "apps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "discriminator": {
+          "propertyName": "type"
+        },
+        "required": [
+          "type"
+        ],
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/name"
+              },
+              "type": {
+                "const": "web"
+              },
+              "url": {
+                "$ref": "#/definitions/url"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "type",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/definitions/id"
+              },
+              "name": {
+                "$ref": "#/definitions/name"
+              },
+              "type": {
+                "const": "program"
+              },
+              "path": {
+                "description": "A program file name, such as notepad.exe, or a full path to one.",
+                "type": "string",
+                "pattern": "\\.exe$"
+              },
+              "windowTitle": {
+                "description": "Part of the window title, used to wait for the program.",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "type",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "apps"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https?://[^\\s]+$"
+    }
+  }
+}

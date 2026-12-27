@@ -1,0 +1,318 @@
+/* quickCast website. Colors and roles are listed in brand/README.md. */
+:root {
+  --color-page: #f4f8fc;
+  --color-surface: #ffffff;
+  --color-soft: #e6eef8;
+  --color-brand: #1450a3;
+  --color-brand-strong: #0e3c7d;
+  --color-text: #1f2328;
+  --color-text-muted: #4d5560;
+  --color-accent: #e8590c;
+  --color-border: #c9d6e6;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+
+  --radius-small: 4px;
+  --radius-medium: 8px;
+
+  --font-text: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-code: Consolas, "Cascadia Mono", Menlo, monospace;
+  --measure: 72ch;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-page);
+  color: var(--color-text);
+  font-family: var(--font-text);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.wrap {
+  width: min(100% - 2 * var(--space-4), 960px);
+  margin-inline: auto;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: -100px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  color: var(--color-brand);
+  border-radius: var(--radius-small);
+}
+
+.skip-link:focus {
+  top: var(--space-3);
+}
+
+/* Header */
+.site-header {
+  background: linear-gradient(180deg, var(--color-surface) 0%, var(--color-soft) 100%);
+  border-bottom: 3px solid var(--color-accent);
+}
+
+.header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+
+.brand {
+  display: inline-flex;
+  border-radius: var(--radius-small);
+}
+
+.brand img {
+  display: block;
+  height: 40px;
+  width: auto;
+}
+
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-header nav a {
+  display: inline-block;
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-medium);
+  color: var(--color-brand);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.site-header nav a:hover {
+  background: var(--color-surface);
+}
+
+.site-header nav a[aria-current="page"] {
+  background: var(--color-brand);
+  color: var(--color-surface);
+}
+
+/* Content */
+.content {
+  padding-block: var(--space-5) var(--space-6);
+}
+
+.content > * {
+  max-width: var(--measure);
+}
+
+.content > table,
+.content > pre,
+.content > div.highlighter-rouge {
+  max-width: 100%;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  color: var(--color-text);
+}
+
+h1 {
+  font-size: 2.441rem;
+  margin-top: 0;
+}
+
+h2 {
+  font-size: 1.563rem;
+  margin-top: var(--space-6);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--color-border);
+}
+
+h3 {
+  font-size: 1.25rem;
+  margin-top: var(--space-5);
+}
+
+a {
+  color: var(--color-brand);
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  color: var(--color-brand-strong);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+.site-header nav a[aria-current="page"]:focus-visible {
+  outline-color: var(--color-text);
+}
+
+code {
+  font-family: var(--font-code);
+  font-size: 0.9em;
+  background: var(--color-soft);
+  padding: 0.1em 0.3em;
+  border-radius: var(--radius-small);
+}
+
+pre {
+  overflow-x: auto;
+  padding: var(--space-3);
+  background: var(--color-soft);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  line-height: 1.4;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+}
+
+table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin-block: var(--space-4);
+}
+
+th,
+td {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  background: var(--color-soft);
+}
+
+td {
+  background: var(--color-surface);
+}
+
+blockquote {
+  margin-inline: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-left: 4px solid var(--color-brand);
+  border-radius: 0 var(--radius-medium) var(--radius-medium) 0;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Footer */
+.site-footer {
+  border-top: 1px solid var(--color-border);
+  background: var(--color-soft);
+  color: var(--color-text-muted);
+  font-size: 1rem;
+}
+
+.site-footer p {
+  margin: 0;
+  padding-block: var(--space-4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* Printing: only the page's content, small enough for the cheat sheet to fit one page. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff;
+    font-size: 10pt;
+    line-height: 1.35;
+  }
+
+  .site-header,
+  .site-footer,
+  .skip-link {
+    display: none;
+  }
+
+  .content {
+    padding: 0;
+  }
+
+  .content > * {
+    max-width: none;
+  }
+
+  h1 {
+    font-size: 16pt;
+    margin-bottom: 4mm;
+  }
+
+  h2 {
+    font-size: 12pt;
+    margin-top: 6mm;
+  }
+
+  pre,
+  code {
+    font-size: 8.5pt;
+  }
+
+  pre {
+    padding: 2mm 3mm;
+  }
+
+  table {
+    display: table;
+    width: 100%;
+    font-size: 8.5pt;
+    page-break-inside: avoid;
+  }
+
+  th,
+  td {
+    padding: 1mm 2mm;
+    background: #ffffff;
+  }
+
+  a {
+    color: #1f2328;
+    text-decoration: none;
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "./schemas/programs.schema.json",
+  "programs": [
+    {
+      "id": "netflixVideo",
+      "name": "Netflix, video playing",
+      "match": { "browser": true, "urlStartsWith": "https://www.netflix.com/watch/" },
+      "buttons": {
+        "up": { "send": "Up" },
+        "down": { "send": "Down" },
+        "left": { "send": "Left" },
+        "right": { "send": "Right" },
+        "ok": { "send": "Space" },
+        "back": "video.exitFullScreenThenBack"
+      }
+    },
+    {
+      "id": "browser",
+      "name": "Web browser",
+      "match": { "browser": true },
+      "buttons": {
+        "up": { "send": "Up" },
+        "down": { "send": "Down" },
+        "left": { "send": "Tab", "modifiers": ["shift"] },
+        "right": { "send": "Tab" },
+        "ok": { "send": "Enter" },
+        "back": "browser.back"
+      }
+    }
+  ]
+}

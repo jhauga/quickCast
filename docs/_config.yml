@@ -1,0 +1,16 @@
+title: quickCast
+description: Connect a laptop to a TV with one button on a remote you build yourself.
+lang: en
+markdown: kramdown
+kramdown:
+  input: GFM
+plugins:
+  - jekyll-default-layout
+  - jekyll-optional-front-matter
+  - jekyll-relative-links
+  - jekyll-titles-from-headings
+relative_links:
+  enabled: true
+titles_from_headings:
+  enabled: true
+  strip_title: false

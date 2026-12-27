@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast settings",
+  "description": "Personal settings. The copy in config/ is kept out of Git and starts as config/examples/settings.json.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "displayMode": {
+      "description": "automatic uses whatever TV is connected, or casts to the last one. castOnly never waits for HDMI. hdmiOnly never casts.",
+      "type": "string",
+      "enum": ["automatic", "castOnly", "hdmiOnly"]
+    },
+    "afterConnect": {
+      "description": "What shows on the TV once it is connected.",
+      "type": "string",
+      "enum": ["home", "desktop"]
+    },
+    "homeHoldMs": {
+      "description": "How long Home must be held to disconnect, in milliseconds.",
+      "type": "integer",
+      "minimum": 800,
+      "maximum": 5000
+    },
+    "connectTimeoutSeconds": { "type": "integer", "minimum": 5, "maximum": 120 },
+    "mouse": {
+      "type": "object",
+      "properties": {
+        "speed": { "description": "Pixels moved per step while an arrow is held.", "type": "integer", "minimum": 1, "maximum": 100 },
+        "fastAfterMs": { "description": "Holding an arrow this long doubles the speed.", "type": "integer", "minimum": 0, "maximum": 5000 }
+      },
+      "required": ["speed", "fastAfterMs"],
+      "additionalProperties": false
+    },
+    "testMode": { "description": "Lets ordinary keys stand in for the remote.", "type": "boolean" },
+    "lastTv": {
+      "description": "Written by quickCast each time a wireless display connects. Never typed by hand.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+            "connectedAt": { "type": "string", "minLength": 1 }
+          },
+          "required": ["name", "connectedAt"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "restore": {
+      "description": "Previous values of system settings that quickCast changed, so each change can be undone.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "previous": { "type": ["string", "number", "boolean"] },
+          "changedAt": { "type": "string", "minLength": 1 }
+        },
+        "required": ["previous", "changedAt"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["displayMode", "afterConnect", "homeHoldMs", "connectTimeoutSeconds", "mouse", "testMode", "lastTv", "restore"],
+  "additionalProperties": false
+}

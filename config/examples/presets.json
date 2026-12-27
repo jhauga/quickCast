@@ -1,0 +1,33 @@
+{
+  "presets": [
+    {
+      "slot": 1,
+      "name": "Movie night",
+      "steps": [
+        { "do": "connectTv", "timeoutSeconds": 30 },
+        { "do": "openApp", "app": "netflix" },
+        { "do": "waitForWindow", "titleContains": "Netflix", "timeoutSeconds": 20 },
+        { "do": "fullScreen" },
+        { "do": "checkSubtitles", "timeoutSeconds": 10 }
+      ]
+    },
+    {
+      "slot": 2,
+      "name": "Keep watching",
+      "steps": [
+        { "do": "connectTv", "timeoutSeconds": 30 },
+        { "do": "openBookmark", "bookmark": "exampleShow" },
+        { "do": "waitForWindow", "titleContains": "Example", "timeoutSeconds": 20 },
+        { "do": "fullScreen" }
+      ]
+    },
+    {
+      "slot": 3,
+      "name": "All done",
+      "steps": [
+        { "do": "showMessage", "text": "Disconnecting from the TV", "seconds": 3 },
+        { "do": "disconnectTv", "timeoutSeconds": 15 }
+      ]
+    }
+  ]
+}

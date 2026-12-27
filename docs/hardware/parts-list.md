@@ -1,0 +1,56 @@
+<!-- Copied from hardware/parts-list.md by tools/site.mjs for the website. Edit hardware/parts-list.md, then run npm run site. -->
+# Parts list
+
+Everything needed to build one quickCast remote. Prices and stock were checked on Adafruit's website on **2026-12-27**, before shipping and tax. They change, so check again before you order.
+
+## Parts
+
+| Part | Buy | Qty | Price each | Stock on 2026-12-27 | Cost |
+| --- | --- | --- | --- | --- | --- |
+| ESP32-S3 Feather, 4 MB Flash, 2 MB PSRAM | [Adafruit 5477](https://www.adafruit.com/product/5477) | 1 | $17.50 | In stock (29) | $17.50 |
+| 3.7 V 400 mAh lithium polymer battery | [Adafruit 3898](https://www.adafruit.com/product/3898) | 1 | $6.95 | In stock | $6.95 |
+| 12 mm push buttons, pack of 10 | [Adafruit 1119](https://www.adafruit.com/product/1119) | 2 | $2.50 | In stock | $5.00 |
+| Slide switch | [Adafruit 805](https://www.adafruit.com/product/805) | 1 | $0.95 | In stock | $0.95 |
+| USB-A to USB-C cable, about 1 m | [Adafruit 4474](https://www.adafruit.com/product/4474) | 1 | $4.95 | In stock | $4.95 |
+| Male/male jumper wires, 40 pack | [Adafruit 758](https://www.adafruit.com/product/758) | 1 | $3.95 | In stock | $3.95 |
+| Thin flexible wire, 26 AWG silicone, 25 ft | [Adafruit 1970](https://www.adafruit.com/product/1970) | 1 | $4.95 | 25 ft in red: in stock | $4.95 |
+| **Total** | | | | | **$44.25** |
+
+Five buttons in the second pack are spares.
+
+## Optional
+
+| Part | Buy | Qty | Price | Stock on 2026-12-27 | Why |
+| --- | --- | --- | --- | --- | --- |
+| M2.5 nylon screw and stand-off set, 380 pieces | [Adafruit 3299](https://www.adafruit.com/product/3299) | 1 | $16.95 | In stock | The printed case needs five M2.5 x 10 mm screws. The set includes 40 of them. Any five M2.5 x 10 mm screws from a hardware shop work too |
+| ESP32-S3 Feather, a second one | [Adafruit 5477](https://www.adafruit.com/product/5477) | 1 | $17.50 | In stock (29) | Only for the breadboards. It gets pin strips and stays there, so the board inside the remote never needs any |
+| Full-size breadboard, 830 holes | [Adafruit 239](https://www.adafruit.com/product/239) | 2 | $5.95 | In stock | For trying every button before anything goes into the case, as [breadboard.md](breadboard.md) shows |
+| Break-away pin strips, 36 pins, pack of 10 | [Adafruit 392](https://www.adafruit.com/product/392) | 1 | $4.95 | In stock | Only for the breadboards' board, and only if it arrives without pin strips |
+
+## Notes
+
+- **USB cable.** A USB-C cable you already own works if it carries data. Some cables only charge.
+- **Breadboards.** Optional. A board needs pin strips soldered to it to sit in a breadboard, and the printed case has no room for them, so the breadboards get a second board of their own, which stays on them. The breadboard set costs $29.40: the second board and two breadboards, plus $4.95 for pin strips if that board arrives without them. Without it, [the build guide](../build-the-remote.md) tests the remote's board with jumper wires alone. Any full-size solderless breadboard with 830 holes works. The smaller half-size breadboard, [Adafruit 64](https://www.adafruit.com/product/64), was out of stock on 2026-12-26, and has room for the board and only one or two buttons.
+- **No solder board.** The printed case holds each button in its own socket, so no Perma-Proto or other solder board is needed.
+- **Wire.** The 25 ft spool was checked in red, [Adafruit 2513](https://www.adafruit.com/product/2513). Other colors are sold as separate spools, and any color works. The 2 m size was out of stock. Thinner 30 AWG silicone wire, [Adafruit 2051](https://www.adafruit.com/product/2051), also works but is harder to strip. Any thin stranded wire does the job.
+- **Case.** The printable case files are in [case/](case/README.md). The two parts hold 64 cm³ of plastic, which is 79 g of PLA if printed completely solid. With normal infill a slicer will report less.
+
+  TODO: record the filament weight a slicer reports for the final case.
+
+- **Not included:** a soldering iron, solder, safety glasses, wire strippers, flush cutters, a small screwdriver, a hot glue gun, a 3D printer and filament. A multimeter with a continuity beep is optional.
+
+## Battery warning
+
+Buy the battery from the same shop as the board. Lithium batteries from other shops can use the same plug with the two wires swapped, which can destroy the board or start a fire. Adafruit's battery page says: "Polarity matches all Adafruit LiPoly/LiIon chargers and boards, other brands may have reverse polarity and can destroy your battery." Read [power.md](power.md) before the battery arrives.
+
+## Sizes, for the case
+
+| Part | Size | Source |
+| --- | --- | --- |
+| Board | 50.8 x 22.86 mm, 1.57 mm thick, tallest part 6.37 mm from the underside | Adafruit's board file and 3D model, see [feather-esp32-s3.json](feather-esp32-s3.json) |
+| Board, with USB-C socket | 52.3 x 22.7 x 7.2 mm | Adafruit 5477 product page |
+| Battery | About 36 x 17 x 7.8 mm, 25 mm lead | Adafruit 3898 product page |
+| Buttons | 12 mm square, 6 mm tall | Adafruit 1119 product title |
+| Slide switch | 0.1 in leg spacing | Adafruit 805 product page |
+
+TODO: measure the button's body height and plunger size, and the slide switch's body and lever, when the parts arrive. The case has values to adjust for each.

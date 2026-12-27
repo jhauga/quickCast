@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { ROOT, readJson } from "../tools/lib/config.mjs";
+import { CLI, buildCommand, checkArgs, run } from "../laptop/lib/to-explorer-run.mjs";
+import { withTempDir, writeJson } from "./helpers.mjs";
+
+const VENDOR = join(ROOT, "laptop", "vendor");
+
+function filesUnder(folder, base = folder) {
+  return readdirSync(folder).flatMap((name) => {
+    const path = join(folder, name);
+    return statSync(path).isDirectory() ? filesUnder(path, base) : [path.slice(base.length + 1).split("\\").join("/")];
+  });
+}
+
+describe("to-explorer-run.mjs", () => {
+  it("always passes --json and --no-exec", () => {
+    const command = buildCommand({ config: "c.json", args: ["--chrome", "https://example.com/"] });
+    assert.deepEqual(command.slice(0, 5), [CLI, "--json", "--no-exec", "--config", "c.json"]);
+  });
+
+  it("accepts web pages and programs only", () => {
+    assert.equal(checkArgs(["--chrome", "https://example.com/a?b=1&c=\"d\""]), "");
+    assert.equal(checkArgs(["C:/Example/Program.exe"]), "");
+    assert.match(checkArgs(["--exec", "whoami"]), /flag not allowed/);
+    assert.match(checkArgs(["--chrome", "javascript:alert(1)"]), /only http and https/);
+    assert.match(checkArgs(["--chrome", "file:///C:/Windows/System32/cmd.exe"]), /only http and https/);
+    assert.match(checkArgs(["notes.bat"]), /only programs/);
+    assert.match(checkArgs([]), /no targets/);
+  });
+
+  it("plans opening a page in the configured browser (dry run)", { skip: !existsSync(CLI) && "to-explorer is not installed" }, () => {
+    withTempDir((dir) => {
+      const config = join(dir, "config.json");
+      writeJson(config, { browser: { command: "example-browser.exe", args: [] }, runBinaries: [], allowExec: false });
+      const output = run({ config, args: ["--chrome", "https://example.com/"], dryRun: true });
+      assert.equal(output.ok, true, output.error);
+      assert.equal(output.result.actions[0].command, "example-browser.exe");
+      assert.equal(output.result.actions[0].target, "https://example.com/");
+    });
+  });
+
+  it("refuses to run without its config file", () => {
+    assert.match(run({ config: "missing.json", args: ["--chrome", "https://example.com/"] }).error, /config file is missing/);
+  });
+});
+
+describe("vendored helpers", () => {
+  const manifest = readJson(join(VENDOR, "vendor.json"));
+
+  it("are unchanged since they were pinned", () => {
+    for (const entry of manifest.files) {
+      const hash = createHash("sha256").update(readFileSync(join(VENDOR, entry.file))).digest("hex");
+      assert.equal(hash, entry.sha256, entry.file);
+    }
+  });
+
+  it("are all listed, each with its license", () => {
+    const listed = new Set(manifest.files.map((f) => f.file));
+    for (const file of filesUnder(VENDOR)) {
+      if (file === "README.md" || file === "vendor.json") continue;
+      assert.ok(listed.has(file), `${file} is not in vendor.json`);
+    }
+    for (const entry of manifest.files) assert.ok(existsSync(join(VENDOR, entry.licenseFile)), entry.licenseFile);
+  });
+});
+
+function findAutoHotkey() {
+  const candidates = [
+    process.env.AHK_PATH,
+    process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Programs", "AutoHotkey", "v2", "AutoHotkey64.exe"),
+    "C:\\Program Files\\AutoHotkey\\v2\\AutoHotkey64.exe",
+  ];
+  return candidates.find((path) => path && existsSync(path)) ?? null;
+}
+
+describe("AutoHotkey host", () => {
+  const ahk = findAutoHotkey();
+  const skip = !ahk && "AutoHotkey v2 is not installed";
+  const runAhk = (args, timeout = 120000) => spawnSync(ahk, ["/ErrorStdOut", ...args], { cwd: ROOT, encoding: "utf8", timeout });
+
+  it("loads without errors", { skip }, () => {
+    const result = runAhk(["/Validate", join(ROOT, "laptop", "quickCast.ahk")]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
+  it("passes its own tests", { skip }, () => {
+    const result = runAhk([join(ROOT, "tests", "ahk", "run.ahk")]);
+    const failures = result.stdout.split("\n").filter((line) => line.startsWith("not ok"));
+    assert.deepEqual(failures, []);
+    assert.equal(result.status, 0, result.stdout.slice(-500));
+  });
+
+  // Shows a small window for a few seconds. Set QUICKCAST_SELF_TEST=0 to skip it.
+  it("passes the screen self-test inside the real host", { skip: skip || (process.env.QUICKCAST_SELF_TEST === "0" && "QUICKCAST_SELF_TEST=0") }, () => {
+    const result = runAhk([join(ROOT, "laptop", "quickCast.ahk"), "--self-test"], 90000);
+    assert.match(result.stdout, /self-test: screen passed, [3-9] bad messages ignored/, result.stdout.slice(0, 2000));
+    assert.equal(result.status, 0);
+  });
+});

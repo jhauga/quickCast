@@ -1,0 +1,85 @@
+{
+  "files": [
+    {
+      "file": "ahk2_lib/ComVar.ahk",
+      "source": "https://github.com/thqby/ahk2_lib",
+      "pin": "06aed7a1c42f754dfcb67962d055311a480d0848",
+      "sourcePath": "ComVar.ahk",
+      "license": "MIT",
+      "licenseFile": "ahk2_lib/LICENSE",
+      "sha256": "4102d3bfc358b17565547aee155214367f7ea8110db1d81ccde6398054ab3215"
+    },
+    {
+      "file": "ahk2_lib/Promise.ahk",
+      "source": "https://github.com/thqby/ahk2_lib",
+      "pin": "06aed7a1c42f754dfcb67962d055311a480d0848",
+      "sourcePath": "Promise.ahk",
+      "license": "MIT",
+      "licenseFile": "ahk2_lib/LICENSE",
+      "sha256": "9369562490fb509943b93fd603fa553c42347f5fbd108dacc6079ea7759a4c30"
+    },
+    {
+      "file": "ahk2_lib/WebView2/WebView2.ahk",
+      "source": "https://github.com/thqby/ahk2_lib",
+      "pin": "06aed7a1c42f754dfcb67962d055311a480d0848",
+      "sourcePath": "WebView2/WebView2.ahk",
+      "license": "MIT",
+      "licenseFile": "ahk2_lib/LICENSE",
+      "sha256": "3192ab02c276e06ea4fc16524128b2ecb02bddbbade79f118f5a76d61e4604fc"
+    },
+    {
+      "file": "ahk2_lib/LICENSE",
+      "source": "https://github.com/thqby/ahk2_lib",
+      "pin": "06aed7a1c42f754dfcb67962d055311a480d0848",
+      "sourcePath": "LICENSE",
+      "license": "MIT",
+      "licenseFile": "ahk2_lib/LICENSE",
+      "sha256": "04f7279fa5e9f2657a3f8539d2c3481b45dfac741b176cbad432d8d29b18e143"
+    },
+    {
+      "file": "ahk2_lib/WebView2/64bit/WebView2Loader.dll",
+      "source": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.2903.40",
+      "pin": "1.0.2903.40",
+      "sourcePath": "build/native/x64/WebView2Loader.dll",
+      "license": "BSD-3-Clause style, Microsoft",
+      "licenseFile": "ahk2_lib/WebView2/LICENSE-WebView2Loader.txt",
+      "sha256": "462b36fd1be6ca9f7563466a89e57c41ef4a4def3e0a84fa885d203aea4a3aaf"
+    },
+    {
+      "file": "ahk2_lib/WebView2/32bit/WebView2Loader.dll",
+      "source": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.2903.40",
+      "pin": "1.0.2903.40",
+      "sourcePath": "build/native/x86/WebView2Loader.dll",
+      "license": "BSD-3-Clause style, Microsoft",
+      "licenseFile": "ahk2_lib/WebView2/LICENSE-WebView2Loader.txt",
+      "sha256": "6f59ad578fde1f65c44b6935dab0901f014b5268e056b930fb34c0919f1bf4b9"
+    },
+    {
+      "file": "ahk2_lib/WebView2/LICENSE-WebView2Loader.txt",
+      "source": "https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.2903.40",
+      "pin": "1.0.2903.40",
+      "sourcePath": "LICENSE.txt",
+      "license": "BSD-3-Clause style, Microsoft",
+      "licenseFile": "ahk2_lib/WebView2/LICENSE-WebView2Loader.txt",
+      "sha256": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55"
+    },
+    {
+      "file": "UIA-v2/UIA.ahk",
+      "source": "https://github.com/Descolada/UIA-v2",
+      "pin": "2846a9b10518a95cf26a6c43671a9512b231ccb7",
+      "sourcePath": "Lib/UIA.ahk",
+      "license": "MIT",
+      "licenseFile": "UIA-v2/LICENSE",
+      "sha256": "3705c1872a7b3a14ad88203880c6d4ff1fb6997c754c53d92debd8ccfca8cdb5"
+    },
+    {
+      "file": "UIA-v2/LICENSE",
+      "source": "https://github.com/Descolada/UIA-v2",
+      "pin": "2846a9b10518a95cf26a6c43671a9512b231ccb7",
+      "sourcePath": "LICENSE",
+      "license": "MIT",
+      "licenseFile": "UIA-v2/LICENSE",
+      "sha256": "f4599bd49db9b930f00c902e0e613a1930b6447ebb74f06e9fa6db61bb06870c"
+    }
+  ]
+}

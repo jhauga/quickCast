@@ -1,0 +1,33 @@
+{
+  "$schema": "./schemas/keymap.schema.json",
+  "version": 1,
+  "board": {
+    "name": "Adafruit ESP32-S3 Feather, 4 MB Flash, 2 MB PSRAM",
+    "product": "5477",
+    "reservedPins": [
+      { "pin": 3, "reason": "SDA, I2C data to the battery monitor" },
+      { "pin": 4, "reason": "SCL, I2C clock to the battery monitor" },
+      { "pin": 7, "reason": "I2C and STEMMA QT power switch" },
+      { "pin": 13, "reason": "Red LED on the board" },
+      { "pin": 21, "reason": "NeoPixel power switch" },
+      { "pin": 33, "reason": "NeoPixel data" }
+    ]
+  },
+  "buttons": [
+    { "id": "up", "name": "Up", "key": "F13", "pin": 18, "label": "A0", "wake": true, "action": { "press": "move.up" }, "description": "Move up" },
+    { "id": "down", "name": "Down", "key": "F14", "pin": 17, "label": "A1", "wake": true, "action": { "press": "move.down" }, "description": "Move down" },
+    { "id": "left", "name": "Left", "key": "F15", "pin": 16, "label": "A2", "wake": true, "action": { "press": "move.left" }, "description": "Move left" },
+    { "id": "right", "name": "Right", "key": "F16", "pin": 15, "label": "A3", "wake": true, "action": { "press": "move.right" }, "description": "Move right" },
+    { "id": "ok", "name": "OK", "key": "F17", "pin": 14, "label": "A4", "wake": true, "action": { "press": "select" }, "description": "Select" },
+    { "id": "back", "name": "Back", "key": "F18", "pin": 8, "label": "A5", "wake": true, "action": { "press": "back" }, "description": "Go back" },
+    { "id": "home", "name": "Home", "key": "F19", "pin": 5, "label": "D5", "wake": true, "action": { "press": "home", "hold": "tv.disconnect" }, "description": "Press: open quickCast and connect. Hold: disconnect" },
+    { "id": "mouse", "name": "Mouse", "key": "F20", "pin": 36, "label": "SCK", "wake": false, "action": { "press": "mouse.toggle" }, "description": "Turn mouse mode on or off" },
+    { "id": "bookmark", "name": "Bookmark", "key": "F21", "pin": 6, "label": "D6", "wake": true, "action": { "press": "bookmark.save" }, "description": "Save the current page" },
+    { "id": "preset1", "name": "Preset 1", "key": "F22", "pin": 9, "label": "D9", "wake": true, "action": { "press": "preset.1" }, "description": "Run preset 1" },
+    { "id": "preset2", "name": "Preset 2", "key": "F23", "pin": 10, "label": "D10", "wake": true, "action": { "press": "preset.2" }, "description": "Run preset 2" },
+    { "id": "preset3", "name": "Preset 3", "key": "F24", "pin": 11, "label": "D11", "wake": true, "action": { "press": "preset.3" }, "description": "Run preset 3" },
+    { "id": "playPause", "name": "Play/Pause", "key": "Media_Play_Pause", "pin": 12, "label": "D12", "wake": true, "action": { "press": "media.playPause" }, "description": "Play or pause" },
+    { "id": "volumeUp", "name": "Volume up", "key": "Volume_Up", "pin": 38, "label": "RX", "wake": false, "action": { "press": "media.volumeUp" }, "description": "Louder" },
+    { "id": "volumeDown", "name": "Volume down", "key": "Volume_Down", "pin": 39, "label": "TX", "wake": false, "action": { "press": "media.volumeDown" }, "description": "Quieter" }
+  ]
+}

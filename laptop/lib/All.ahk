@@ -1,0 +1,21 @@
+; Every part of quickCast, in load order. Used by quickCast.ahk and tests/ahk/run.ahk.
+#Include Json.ahk
+#Include Store.ahk
+#Include Validate.ahk
+#Include Config.ahk
+#Include ..\os\Os.ahk
+#Include Opener.ahk
+#Include Keys.ahk
+#Include Actions.ahk
+#Include Mouse.ahk
+#Include Overlay.ahk
+#Include Browser.ahk
+#Include Presets.ahk
+#Include Tv.ahk
+#Include Setup.ahk
+#Include Startup.ahk
+#Include Bridge.ahk
+#Include Screen.ahk
+#Include App.ahk
+#Include ..\vendor\ahk2_lib\WebView2\WebView2.ahk
+#Include ..\vendor\UIA-v2\UIA.ahk

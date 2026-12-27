@@ -1,0 +1,55 @@
+{
+  "name": "quickcast",
+  "version": "1.0.0-alpha.0.6.2",
+  "private": true,
+  "description": "Connect a laptop to a TV with one button on a remote you build yourself.",
+  "license": "MIT",
+  "author": "John Haugabook",
+  "homepage": "https://github.com/jhauga/quickCast#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jhauga/quickCast.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jhauga/quickCast/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18.17"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node tools/check.mjs",
+    "check:config": "node tools/validate-config.mjs",
+    "check:keymap": "node tools/validate-keymap.mjs",
+    "check:keymap-header": "node tools/generate-keymap-h.mjs --check",
+    "check:text": "node tools/check-text.mjs",
+    "generate:keymap": "node tools/generate-keymap-h.mjs",
+    "brand": "node tools/export-brand.mjs",
+    "check:screen": "node tools/gui-check.mjs",
+    "screenshots": "node tools/gui-check.mjs --screenshots .tmp/screenshots",
+    "check:hardware": "node tools/hardware.mjs",
+    "generate:wiring": "node tools/hardware.mjs --write",
+    "case": "node tools/case.mjs --write",
+    "check:case": "node tools/case.mjs",
+    "test:host": "node tools/host-tests.mjs",
+    "firmware": "pio run -d esp32",
+    "emulator": "node tools/emulator.mjs",
+    "emulator:build": "node tools/emulator.mjs --build",
+    "site": "node tools/site.mjs --write",
+    "check:site": "node tools/site.mjs",
+    "check:links": "node tools/check-links.mjs",
+    "check:links:external": "node tools/check-links.mjs --external",
+    "generate:cheat-sheet": "node tools/cheat-sheet.mjs --write",
+    "check:cheat-sheet": "node tools/cheat-sheet.mjs"
+  },
+  "dependencies": {
+    "to-explorer": "^1.1.0"
+  },
+  "devDependencies": {
+    "@jscad/modeling": "^2.13.0",
+    "@jscad/stl-serializer": "^2.1.23",
+    "@resvg/resvg-js": "^2.6.2",
+    "ajv": "^8.21.0"
+  }
+}

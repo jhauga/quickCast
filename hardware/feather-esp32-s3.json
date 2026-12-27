@@ -1,0 +1,63 @@
+{
+  "board": "Adafruit ESP32-S3 Feather, product 5477",
+  "sources": {
+    "boardFile": "https://github.com/adafruit/Adafruit-Feather-ESP32-S3-PCB at commit 2c95ed51a5, file 'Adafruit ESP32-S3 8MB No PSRAM.brd'. Its README says the files are common to products 5323, 5477 and 5885",
+    "pinFile": "https://github.com/espressif/arduino-esp32 at tag 3.3.12, variants/adafruit_feather_esp32s3/pins_arduino.h",
+    "model": "https://github.com/adafruit/Adafruit_CAD_Parts at commit 0be074c1c4, folder '5323 Feather ESP32-S3', STL measured 2026-12-26",
+    "productPage": "https://www.adafruit.com/product/5477, read 2026-12-26: 52.3mm x 22.7mm x 7.2mm, 6.3g"
+  },
+  "units": "mm. x runs from the USB-C end (0) to the far end (50.8). y runs from the long header (0) to the short header (22.86)",
+  "outline": { "length": 50.8, "width": 22.86, "cornerRadius": 2.54, "thickness": 1.57 },
+  "usbOverhang": 1.08,
+  "tallestPart": 6.37,
+  "holes": [
+    { "x": 2.54, "y": 2.54, "diameter": 2.5 },
+    { "x": 2.54, "y": 20.32, "diameter": 2.5 },
+    { "x": 48.26, "y": 1.8415, "diameter": 2.2 },
+    { "x": 48.26, "y": 20.955, "diameter": 2.2 }
+  ],
+  "headers": {
+    "long": {
+      "y": 1.27,
+      "firstX": 6.35,
+      "pitch": 2.54,
+      "pins": [
+        { "signal": "RESET", "printed": "RST" },
+        { "signal": "3.3V", "printed": "3V" },
+        { "signal": "3.3V", "printed": "3V" },
+        { "signal": "GND", "printed": "GND" },
+        { "signal": "A0", "printed": "A0", "gpio": 18 },
+        { "signal": "A1", "printed": "A1", "gpio": 17 },
+        { "signal": "A2", "printed": "A2", "gpio": 16 },
+        { "signal": "A3", "printed": "A3", "gpio": 15 },
+        { "signal": "A4", "printed": "A4", "gpio": 14 },
+        { "signal": "A5", "printed": "A5", "gpio": 8 },
+        { "signal": "SCK", "printed": "SCK", "gpio": 36 },
+        { "signal": "MOSI", "printed": "MO", "gpio": 35 },
+        { "signal": "MISO", "printed": "MI", "gpio": 37 },
+        { "signal": "RX", "printed": "RX", "gpio": 38 },
+        { "signal": "TX", "printed": "TX", "gpio": 39 },
+        { "signal": "TXD0", "printed": "DB" }
+      ]
+    },
+    "short": {
+      "y": 21.59,
+      "firstX": 16.51,
+      "pitch": 2.54,
+      "pins": [
+        { "signal": "VBAT", "printed": "BAT" },
+        { "signal": "EN", "printed": "EN" },
+        { "signal": "VBUS", "printed": "USB" },
+        { "signal": "D13", "printed": "13", "gpio": 13 },
+        { "signal": "D12", "printed": "12", "gpio": 12 },
+        { "signal": "D11", "printed": "11", "gpio": 11 },
+        { "signal": "D10", "printed": "10", "gpio": 10 },
+        { "signal": "D9", "printed": "9", "gpio": 9 },
+        { "signal": "D6", "printed": "6", "gpio": 6 },
+        { "signal": "D5", "printed": "5", "gpio": 5 },
+        { "signal": "SCL", "printed": "SCL", "gpio": 4 },
+        { "signal": "SDA", "printed": "SDA", "gpio": 3 }
+      ]
+    }
+  }
+}

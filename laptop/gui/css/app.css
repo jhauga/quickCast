@@ -1,0 +1,544 @@
+/* quickCast screen, made to be read from about 10 feet away.
+   Sizes follow the screen height, so 1080p and 4K TVs look the same.
+   Colors are listed in brand/README.md. */
+:root {
+  --color-page: #0b1e3a;
+  --color-page-end: #0e2547;
+  --color-surface: #16335f;
+  --color-surface-raised: #1d3f73;
+  --color-focus: #1f5fc0;
+  --color-text: #f0f2f3;
+  --color-text-muted: #b8c4d6;
+  --color-text-on-focus: #e6ecf5;
+  --color-ring: #ffffff;
+  --color-accent: #e8590c;
+  --color-ok: #3fb27f;
+  --color-border: #2b4f86;
+  --color-backdrop: rgba(5, 12, 25, 0.78);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+
+  --radius-small: 0.35rem;
+  --radius-medium: 0.7rem;
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+
+  font-size: calc(100vh / 40);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--color-page) 0%, var(--color-page-end) 100%);
+  color: var(--color-text);
+  font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  line-height: 1.35;
+  user-select: none;
+  cursor: default;
+}
+
+/* Overscan margin: some TVs crop the edges of the picture. */
+.app {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr;
+  height: 100vh;
+  padding: 4.5vh 5vw;
+  gap: var(--space-4);
+}
+
+.app.test-mode {
+  grid-template-columns: 1fr 14rem;
+}
+
+.topbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.brand img {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.screen-title {
+  flex: 1;
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 700;
+}
+
+.status {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.chip {
+  padding: var(--space-1) var(--space-3);
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip-on {
+  border-color: var(--color-ok);
+}
+
+.chip-mouse {
+  background: var(--color-focus);
+  border-color: var(--color-ring);
+}
+
+.chip[hidden] {
+  display: none;
+}
+
+/* The padding gives the highlighted item room to lift without being cut off. */
+.screen {
+  min-height: 0;
+  overflow: hidden;
+  padding: 1rem;
+  margin: -1rem;
+  transition: opacity 200ms var(--ease);
+}
+
+.screen.dimmed {
+  opacity: 0.35;
+}
+
+/* Home tiles */
+.tiles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.tile-row {
+  min-width: 0;
+}
+
+.row-label {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Padding leaves room for the highlight ring and lift, so neither is clipped. */
+.row-items {
+  display: flex;
+  gap: var(--space-3);
+  padding: 0.9rem;
+  margin: -0.9rem;
+  overflow: hidden;
+}
+
+.tile {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-2);
+  align-content: center;
+  flex-basis: calc((100% - 3 * var(--space-3)) / 4);
+  min-width: 0;
+  min-height: 4.6rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  transition: transform 150ms var(--ease), background-color 150ms var(--ease);
+}
+
+.tile .badge {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
+
+.tile-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.tile-sub {
+  grid-column: 2;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: 700;
+  font-size: 1.05rem;
+  flex: 0 0 auto;
+}
+
+.badge svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tone-danger .badge {
+  box-shadow: inset 0 0 0 0.18rem var(--color-accent);
+}
+
+.disabled {
+  opacity: 0.55;
+}
+
+/* One clear highlight at all times: fill, white ring and a small lift.
+   ".app" raises the priority above the tile, item and key colors. */
+.app .focused {
+  background: var(--color-focus);
+  outline: 0.22rem solid var(--color-ring);
+  outline-offset: 0.12rem;
+  box-shadow: 0 0.5rem 1.4rem rgba(0, 0, 0, 0.45);
+}
+
+.app .tile.focused {
+  transform: scale(1.06);
+}
+
+.app .focused .tile-sub,
+.app .focused .item-sub {
+  color: var(--color-text-on-focus);
+}
+
+.app .focused .badge {
+  background: var(--color-page);
+}
+
+/* Lists: bookmarks, presets, settings, setup check */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+}
+
+.page-message,
+.dialog-message {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  overflow: hidden;
+  padding: 0.6rem;
+  margin: -0.6rem;
+}
+
+.list-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.list-row-inline {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.list-row-inline .item {
+  flex: 0 0 auto;
+  min-width: 10rem;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.8rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  transition: background-color 150ms var(--ease);
+}
+
+.item-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.item-label {
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+}
+
+.item-value {
+  flex: 0 1 auto;
+  max-width: 45%;
+  text-align: right;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.status-dot {
+  flex: 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+}
+
+.status-pass .status-dot {
+  background: var(--color-ok);
+}
+
+.status-fix .status-dot {
+  background: var(--color-accent);
+}
+
+/* Dialogs and the keyboard sit on top of the screen they came from. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-backdrop);
+  padding: 4.5vh 5vw;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(46rem, 100%);
+  max-height: 100%;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-medium);
+  background: var(--color-page-end);
+  border: 2px solid var(--color-border);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: 1.4rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dialog .list-row {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.dialog .item {
+  flex: 1 1 10rem;
+}
+
+/* On-screen keyboard */
+.keyboard {
+  width: min(52rem, 100%);
+}
+
+.kb-field {
+  min-height: 2.4rem;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--color-page);
+  border: 2px solid var(--color-border);
+  font-size: 1.15rem;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.caret {
+  display: inline-block;
+  width: 0.12rem;
+  height: 1.2rem;
+  margin-left: 0.1rem;
+  vertical-align: -0.15rem;
+  background: var(--color-text);
+}
+
+.kb-error {
+  min-height: 1.2rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.kb-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.kb-row {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.key {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  min-height: 2.3rem;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.key-action {
+  font-size: 0.8rem;
+}
+
+/* Short messages */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 6vh;
+  transform: translateX(-50%);
+  max-width: 70vw;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--color-border);
+  font-size: 1rem;
+  font-weight: 600;
+  box-shadow: 0 0.5rem 1.4rem rgba(0, 0, 0, 0.45);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+/* Test mode remote */
+.remote {
+  grid-row: 2;
+  grid-column: 2;
+  align-self: start;
+  padding: var(--space-3);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  border: 2px dashed var(--color-border);
+}
+
+.remote[hidden] {
+  display: none;
+}
+
+.remote-title {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.remote-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.3rem;
+}
+
+.remote-button {
+  min-height: 1.8rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.55rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.remote-button:hover {
+  background: var(--color-focus);
+}
+
+.remote-button:active {
+  transform: scale(0.96);
+}
+
+.remote-button:focus-visible {
+  outline: 0.15rem solid var(--color-ring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+
+  .app .tile.focused {
+    transform: none;
+  }
+}

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-labelledby="title">
+  <title id="title">quickCast</title>
+  <!-- Shapes sit on a 4-unit grid so every edge lands on a whole pixel at 16 px. -->
+  <rect width="64" height="64" rx="12" fill="#1450A3"/>
+  <rect x="8" y="12" width="48" height="32" rx="4" fill="#FFFFFF"/>
+  <path d="M24 20 L40 28 L24 36 Z" fill="#1450A3"/>
+  <rect x="20" y="48" width="24" height="8" rx="4" fill="#E8590C"/>
+</svg>

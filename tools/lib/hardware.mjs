@@ -1,0 +1,199 @@
+// Checks that every hardware file agrees with config/keymap.json, and writes the
+// generated parts of hardware/wiring.md.
+import { join } from "node:path";
+import { ROOT, readJson } from "./config.mjs";
+
+export const HARDWARE_DIR = join(ROOT, "hardware");
+export const BOARD_PATH = join(HARDWARE_DIR, "feather-esp32-s3.json");
+export const WIRING_PATH = join(HARDWARE_DIR, "wiring.md");
+export const WOKWI_DIR = join(HARDWARE_DIR, "wokwi");
+
+// The key text the Wokwi sketch prints for each key map key.
+const SKETCH_KEYS = { Media_Play_Pause: "Media play/pause", Volume_Up: "Media volume up", Volume_Down: "Media volume down", Volume_Mute: "Media mute" };
+
+export function loadBoard() {
+  return readJson(BOARD_PATH);
+}
+
+// Where each labelled pin is: row, position from the USB end, printed text and GPIO.
+export function boardPins(board) {
+  const pins = new Map();
+  for (const [row, header] of Object.entries(board.headers)) {
+    header.pins.forEach((pin, index) => {
+      pins.set(pin.signal, { ...pin, row, position: index + 1, count: header.pins.length });
+    });
+  }
+  return pins;
+}
+
+export function checkBoard(keymap, board) {
+  const errors = [];
+  const pins = boardPins(board);
+  for (const button of keymap.buttons) {
+    const pin = pins.get(button.label);
+    if (!pin) errors.push(`${button.name}: the board has no pin labelled ${button.label}`);
+    else if (pin.gpio !== button.pin) errors.push(`${button.name}: ${button.label} is GPIO ${pin.gpio} on the board, but keymap.json says GPIO ${button.pin}`);
+  }
+  return errors;
+}
+
+// ---- The Wokwi sketch's button table ----
+
+export function sketchButtons(text) {
+  const rows = [];
+  for (const m of text.matchAll(/^\s*\{"([^"]+)",\s*(\d+),\s*"([^"]+)",\s*(true|false),/gm)) {
+    rows.push({ name: m[1], pin: Number(m[2]), key: m[3], wake: m[4] === "true" });
+  }
+  return rows;
+}
+
+export function checkSketch(keymap, text) {
+  const errors = [];
+  const rows = sketchButtons(text);
+  if (rows.length !== keymap.buttons.length) errors.push(`sketch.ino lists ${rows.length} buttons, keymap.json has ${keymap.buttons.length}`);
+  keymap.buttons.forEach((button, index) => {
+    const row = rows[index];
+    if (!row) return;
+    const key = SKETCH_KEYS[button.key] ?? button.key;
+    if (row.name !== button.name) errors.push(`sketch.ino button ${index + 1} is "${row.name}", keymap.json has "${button.name}"`);
+    if (row.pin !== button.pin) errors.push(`sketch.ino: ${button.name} is on GPIO ${row.pin}, keymap.json says ${button.pin}`);
+    if (row.key !== key) errors.push(`sketch.ino: ${button.name} sends "${row.key}", keymap.json says "${key}"`);
+    if (row.wake !== button.wake) errors.push(`sketch.ino: ${button.name} wake is ${row.wake}, keymap.json says ${button.wake}`);
+  });
+  return errors;
+}
+
+// ---- The Wokwi wiring ----
+
+// Groups every connected pin. A pushbutton's two "1" legs are joined inside it, and so
+// are its two "2" legs. Every GND pin on the board is the same ground.
+export function wiringGroups(diagram) {
+  const parent = new Map();
+  const find = (node) => {
+    if (!parent.has(node)) parent.set(node, node);
+    while (parent.get(node) !== node) node = parent.get(node);
+    return node;
+  };
+  const join = (a, b) => parent.set(find(a), find(b));
+  const normal = (node) => (/^esp:GND(\.\d+)?$/.test(node) ? "esp:GND" : node);
+  for (const part of diagram.parts) {
+    if (part.type === "wokwi-pushbutton") {
+      join(`${part.id}:1.l`, `${part.id}:1.r`);
+      join(`${part.id}:2.l`, `${part.id}:2.r`);
+    }
+  }
+  for (const [from, to] of diagram.connections) join(normal(from), normal(to));
+  return (node) => find(normal(node));
+}
+
+export function checkDiagram(keymap, diagram) {
+  const errors = [];
+  const group = wiringGroups(diagram);
+  const buttons = diagram.parts.filter((p) => p.type === "wokwi-pushbutton");
+  const espPins = new Set(diagram.connections.flat().filter((n) => typeof n === "string" && /^esp:\d+$/.test(n)));
+  if (buttons.length !== keymap.buttons.length) errors.push(`diagram.json has ${buttons.length} pushbuttons, keymap.json has ${keymap.buttons.length}`);
+  const ground = group("esp:GND");
+  const used = new Set();
+  for (const button of keymap.buttons) {
+    const pinNode = `esp:${button.pin}`;
+    if (!espPins.has(pinNode)) {
+      errors.push(`diagram.json: nothing is wired to GPIO ${button.pin} for ${button.name}`);
+      continue;
+    }
+    const wired = buttons.filter((part) => group(`${part.id}:1.l`) === group(pinNode));
+    if (wired.length !== 1) {
+      errors.push(`diagram.json: GPIO ${button.pin} (${button.name}) is wired to ${wired.length} buttons`);
+      continue;
+    }
+    const part = wired[0];
+    used.add(part.id);
+    if (group(`${part.id}:2.l`) !== ground) errors.push(`diagram.json: the other leg of ${part.id} (${button.name}) does not reach GND`);
+    if (group(pinNode) === ground) errors.push(`diagram.json: GPIO ${button.pin} (${button.name}) is wired straight to GND`);
+    const others = [...espPins].filter((node) => node !== pinNode && group(node) === group(pinNode));
+    if (others.length) errors.push(`diagram.json: GPIO ${button.pin} (${button.name}) is joined to ${others.join(", ")}`);
+  }
+  for (const part of buttons) if (!used.has(part.id)) errors.push(`diagram.json: ${part.id} is not wired to any key map pin`);
+  return errors;
+}
+
+// ---- The pin table in hardware/wokwi/README.md ----
+
+export function readmePins(text) {
+  const rows = [];
+  for (const m of text.matchAll(/^\|\s*([^|`]+?)\s*\|\s*`(\d+)`\s*\|\s*`([A-Z0-9]+)`\s*\|\s*$/gm)) {
+    rows.push({ name: m[1], pin: Number(m[2]), label: m[3] });
+  }
+  return rows;
+}
+
+export function checkWokwiReadme(keymap, text) {
+  const errors = [];
+  const rows = new Map(readmePins(text).map((row) => [row.name, row]));
+  for (const button of keymap.buttons) {
+    const row = rows.get(button.name);
+    if (!row) errors.push(`wokwi/README.md: no row for ${button.name}`);
+    else if (row.pin !== button.pin || row.label !== button.label) {
+      errors.push(`wokwi/README.md: ${button.name} is ${row.pin}/${row.label}, keymap.json says ${button.pin}/${button.label}`);
+    }
+  }
+  return errors;
+}
+
+// ---- Generated parts of hardware/wiring.md ----
+
+export function printedLabel(board, label) {
+  return boardPins(board).get(label)?.printed ?? label;
+}
+
+const ROW_NAMES = { long: "16-pin row", short: "12-pin row" };
+
+export function pinTable(keymap, board) {
+  const pins = boardPins(board);
+  const lines = [
+    "| Button | Board label | Printed on the board | Where | GPIO | Key sent | Wakes the remote |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
+  ];
+  for (const button of keymap.buttons) {
+    const pin = pins.get(button.label);
+    const where = pin ? `${ROW_NAMES[pin.row]}, pin ${pin.position} from the USB end` : "TODO: not on the board";
+    lines.push(`| ${button.name} | \`${button.label}\` | \`${pin?.printed ?? "?"}\` | ${where} | ${button.pin} | \`${button.key}\` | ${button.wake ? "Yes" : "No"} |`);
+  }
+  return lines.join("\n");
+}
+
+export function drawing(keymap, board) {
+  const pins = boardPins(board);
+  const width = Math.max(...keymap.buttons.map((b) => b.name.length));
+  const left = keymap.buttons.map((b) => `${pins.get(b.label)?.printed ?? b.label} (GPIO ${b.pin})`);
+  const leftWidth = Math.max(...left.map((s) => s.length));
+  // Columns: the board's right edge "|" and the ground wire "+" line up on every row.
+  const border = `  +${"-".repeat(leftWidth + 3)}+`;
+  const lines = ["  Feather ESP32-S3", border];
+  keymap.buttons.forEach((button, index) => {
+    lines.push(`  | ${left[index].padStart(leftWidth)} o|----[ ${button.name.padEnd(width)} ]----+`);
+  });
+  lines.push(`  | ${" ".repeat(leftWidth + 2)}|${" ".repeat(width + 12)}|`);
+  lines.push(`  | ${"GND".padStart(leftWidth)} o|${"-".repeat(width + 12)}+`);
+  lines.push(border);
+  return ["```text", ...lines, "```"].join("\n");
+}
+
+const MARK = (name, edge) => `<!-- generated:${name}:${edge} -->`;
+
+export const GENERATED = {
+  "pin-table": pinTable,
+  drawing,
+};
+
+export function fillGenerated(text, keymap, board, generators = GENERATED, file = "wiring.md") {
+  let out = text;
+  for (const [name, make] of Object.entries(generators)) {
+    const start = MARK(name, "start");
+    const end = MARK(name, "end");
+    const a = out.indexOf(start);
+    const b = out.indexOf(end);
+    if (a === -1 || b === -1 || b < a) throw new Error(`${file} is missing the ${name} markers`);
+    out = `${out.slice(0, a + start.length)}\n${make(keymap, board)}\n${out.slice(b)}`;
+  }
+  return out;
+}

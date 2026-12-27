@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast buttons per program",
+  "description": "What buttons do inside other programs. The first matching block wins. Buttons a block does not list use the action from keymap.json. Home is not listed here, so it always returns to quickCast and a hold always disconnects.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "programs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+          "name": { "type": "string", "minLength": 1 },
+          "match": {
+            "description": "Every listed condition must hold.",
+            "type": "object",
+            "properties": {
+              "browser": { "description": "The default web browser is the active window.", "const": true },
+              "exe": { "description": "Program file name of the active window.", "type": "string", "pattern": "^[^\\\\/:*?\"<>|]+\\.exe$" },
+              "urlStartsWith": { "description": "Address of the current browser page.", "type": "string", "pattern": "^https?://" },
+              "titleContains": { "type": "string", "minLength": 1 }
+            },
+            "minProperties": 1,
+            "additionalProperties": false
+          },
+          "buttons": {
+            "type": "object",
+            "propertyNames": { "pattern": "^[a-z][A-Za-z0-9]*$" },
+            "additionalProperties": { "$ref": "actions.schema.json#/definitions/action" }
+          }
+        },
+        "required": ["id", "name", "match", "buttons"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["programs"],
+  "additionalProperties": false
+}

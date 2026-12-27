@@ -1,0 +1,7 @@
+{
+  "apps": [
+    { "id": "netflix", "name": "Netflix", "type": "web", "url": "https://www.netflix.com/browse" },
+    { "id": "youtube", "name": "YouTube", "type": "web", "url": "https://www.youtube.com/" },
+    { "id": "notepad", "name": "Notepad", "type": "program", "path": "notepad.exe", "windowTitle": "Notepad" }
+  ]
+}

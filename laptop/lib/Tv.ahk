@@ -1,0 +1,170 @@
+; Connecting and disconnecting the TV, and the note of the last TV used.
+; quickCast checks the screens every 2 seconds. When a wireless display appears,
+; however it was connected, its name is written to settings.lastTv.
+
+class Tv {
+    static state := { cable: false, cast: false, internal: false, count: 0, readable: true }
+    static phase := "idle"      ; idle, connecting, picking, connected, failed, disconnecting
+    static detail := ""
+    static pendingName := ""
+    static busy := false
+    static cancel := false
+
+    static Poll() => Tv.Update(Os.DisplayState())
+
+    static Update(st) {
+        if st.cast && !Tv.state.cast
+            Tv.OnCastConnected()
+        changed := st.cast != Tv.state.cast || st.cable != Tv.state.cable
+        Tv.state := st
+        if changed
+            Screen.SendState()
+    }
+
+    static OnCastConnected() {
+        name := Tv.pendingName != "" ? Tv.pendingName : Os.ReadConnectedSinkName()
+        if name = "" {
+            Log.Write("a wireless display connected, but its name could not be read")
+            return
+        }
+        Tv.Remember(name)
+    }
+
+    static Remember(name) {
+        Config.settings["lastTv"] := Map("name", name, "connectedAt", NowUtc())
+        Log.Write("noted the last TV")
+        try Config.Save("settings")
+        catch as e
+            Note(e.Message, 8000)
+    }
+
+    static LastName() {
+        last := Config.settings["lastTv"]
+        return last is Map ? last["name"] : ""
+    }
+
+    ; Whether a TV counts as connected in the current display mode.
+    static IsConnected(st := 0) {
+        st := st ? st : Os.DisplayState()
+        switch Config.settings["displayMode"] {
+            case "hdmiOnly": return st.cable
+            case "castOnly": return st.cast
+        }
+        return st.cast || st.cable
+    }
+
+    static SetPhase(phase, detail := "") {
+        Tv.phase := phase, Tv.detail := detail
+        Log.Write("tv: " phase (detail != "" ? " (" detail ")" : ""))
+        Screen.Post(Map("type", "connect", "phase", phase, "detail", detail))
+    }
+
+    ; The startup flow from PLAN.md section 6.2. Returns true once a TV is connected.
+    static Connect() {
+        if Tv.busy
+            return false
+        Tv.busy := true, Tv.cancel := false
+        try {
+            st := Os.DisplayState()
+            Tv.Update(st)
+            if Tv.IsConnected(st) {
+                Tv.SetPhase("connected")
+                return true
+            }
+            mode := Config.settings["displayMode"]
+            if mode = "hdmiOnly" {
+                Tv.SetPhase("failed", "No HDMI cable is connected. Plug one in, or change the display mode in Settings.")
+                return false
+            }
+            timeoutMs := Config.settings["connectTimeoutSeconds"] * 1000
+            name := Tv.LastName()
+            if name != "" {
+                Tv.SetPhase("connecting", name)
+                Tv.pendingName := name
+                result := Os.ConnectByName(name, Min(timeoutMs, 15000))
+                if !result.ok {
+                    Tv.pendingName := ""
+                    Tv.SetPhase("failed", result.why)
+                    return false
+                }
+            } else {
+                Tv.SetPhase("picking")
+                if !Os.OpenCastPanel() {
+                    Tv.SetPhase("failed", "The Cast panel did not open")
+                    return false
+                }
+            }
+            ok := Tv.WaitFor(true, name != "" ? timeoutMs : timeoutMs * 4)
+            Tv.pendingName := ""
+            if ok
+                Tv.SetPhase("connected")
+            else
+                Tv.SetPhase("failed", Tv.cancel ? "Connecting was stopped" : "No TV connected in time")
+            return ok
+        } finally {
+            Tv.busy := false
+        }
+    }
+
+    ; Opens the Cast panel so a different TV can be chosen with the remote.
+    static PickAnother() {
+        if Tv.busy
+            return false
+        Tv.busy := true, Tv.cancel := false
+        try {
+            Tv.SetPhase("picking")
+            if !Os.OpenCastPanel() {
+                Tv.SetPhase("failed", "The Cast panel did not open")
+                return false
+            }
+            ok := Tv.WaitFor(true, Config.settings["connectTimeoutSeconds"] * 4000)
+            Tv.SetPhase(ok ? "connected" : "failed", ok ? "" : "No TV connected in time")
+            return ok
+        } finally {
+            Tv.busy := false
+        }
+    }
+
+    static WaitFor(connected, timeoutMs) {
+        deadline := A_TickCount + timeoutMs
+        loop {
+            st := Os.DisplayState()
+            Tv.Update(st)
+            if Tv.IsConnected(st) = connected
+                return true
+            if Tv.cancel || A_TickCount > deadline
+                return false
+            Sleep(500)
+        }
+    }
+
+    static EnsureConnected(timeoutMs) => Tv.IsConnected() || Tv.Connect()
+
+    ; Hold Home or the Disconnect tile: stop showing on the TV, then wait quietly.
+    static Disconnect(timeoutMs := 15000) {
+        st := Os.DisplayState()
+        if !st.cast && !st.cable {
+            Note("No TV is connected")
+            Tv.SetPhase("idle")
+            return true
+        }
+        Tv.SetPhase("disconnecting")
+        if st.cast {
+            result := Os.Disconnect(timeoutMs)
+            ok := result.ok
+            Log.Write("disconnect by " result.method ": " (ok ? "done" : "still connected"))
+        } else {
+            Run(A_WinDir "\System32\DisplaySwitch.exe /internal", , "Hide")
+            ok := Tv.WaitFor(false, timeoutMs)
+        }
+        Tv.Update(Os.DisplayState())
+        if !ok {
+            Tv.SetPhase("failed", "The TV is still connected. Press Windows key + K and choose Disconnect.")
+            return false
+        }
+        Tv.SetPhase("idle")
+        Note("Disconnected from the TV")
+        Screen.Hide()
+        return true
+    }
+}

@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { KEYMAP_PATH, ROOT, readJson } from "../tools/lib/config.mjs";
+import {
+  WOKWI_DIR,
+  boardPins,
+  checkBoard,
+  checkDiagram,
+  checkSketch,
+  checkWokwiReadme,
+  fillGenerated,
+  loadBoard,
+  sketchButtons,
+} from "../tools/lib/hardware.mjs";
+import { BREADBOARD_GENERATED, MAX_WIRE_MM, breadboardLayout, breadboardSvg, checkBreadboard, wireLengthMm } from "../tools/lib/breadboard.mjs";
+import { checkAll } from "../tools/hardware.mjs";
+import { check as checkCase } from "../tools/case.mjs";
+import { encodePng, renderPng } from "../tools/lib/render3d.mjs";
+import { GRID, PARAMS, checkLayout, layout } from "../hardware/case/remote-case.mjs";
+
+const keymap = () => readJson(KEYMAP_PATH);
+const board = loadBoard();
+const sketch = readFileSync(join(WOKWI_DIR, "src", "sketch.ino"), "utf8");
+const diagram = () => readJson(join(WOKWI_DIR, "diagram.json"));
+const readme = readFileSync(join(WOKWI_DIR, "README.md"), "utf8");
+
+describe("hardware files", () => {
+  it("all agree with keymap.json", () => {
+    assert.deepEqual(checkAll(), []);
+  });
+
+  it("put every button on a labelled board pin with the right GPIO", () => {
+    assert.deepEqual(checkBoard(keymap(), board), []);
+    const k = keymap();
+    k.buttons[0].label = "A7";
+    assert.match(checkBoard(k, board)[0], /no pin labelled A7/);
+    const j = keymap();
+    j.buttons[0].pin = 19;
+    assert.match(checkBoard(j, board)[0], /A0 is GPIO 18 on the board/);
+  });
+
+  it("know how the board prints its pin labels", () => {
+    const pins = boardPins(board);
+    assert.equal(pins.get("D5").printed, "5");
+    assert.equal(pins.get("A0").printed, "A0");
+    assert.equal(pins.get("GND").row, "long");
+  });
+
+  it("keep every reserved pin that is on a header reserved there", () => {
+    const pins = [...boardPins(board).values()];
+    for (const reserved of keymap().board.reservedPins) {
+      const onHeader = pins.find((pin) => pin.gpio === reserved.pin);
+      if (onHeader) assert.ok(!keymap().buttons.some((b) => b.label === onHeader.signal), `GPIO ${reserved.pin}`);
+    }
+  });
+});
+
+describe("Wokwi simulation check", () => {
+  it("reads the sketch's 15 buttons", () => {
+    assert.equal(sketchButtons(sketch).length, 15);
+  });
+
+  it("fails when the sketch uses another pin or key", () => {
+    assert.match(checkSketch(keymap(), sketch.replace('{"Up",          18,', '{"Up",          19,'))[0], /Up is on GPIO 19/);
+    assert.match(checkSketch(keymap(), sketch.replace('"F24",', '"F23",'))[0], /Preset 3 sends "F23"/);
+  });
+
+  it("fails when a wire goes to the wrong pin", () => {
+    const d = diagram();
+    d.connections.find((c) => c[0] === "btnUp:1.r")[1] = "esp:19";
+    assert.ok(checkDiagram(keymap(), d).some((e) => /nothing is wired to GPIO 18/.test(e)));
+  });
+
+  it("fails when a button's second leg no longer reaches GND", () => {
+    const d = diagram();
+    d.connections = d.connections.filter((c) => !(c[0] === "btnPreset1:2.r" && c[1] === "btnPreset2:2.l"));
+    assert.ok(checkDiagram(keymap(), d).some((e) => /btnPreset2 \(Preset 2\) does not reach GND/.test(e)));
+  });
+
+  it("fails when two pins are joined", () => {
+    const d = diagram();
+    d.connections.push(["btnUp:1.l", "esp:17", "red", []]);
+    assert.ok(checkDiagram(keymap(), d).some((e) => /joined to esp:17|wired to 2 buttons/.test(e)));
+  });
+
+  it("fails when the guide's pin table is wrong", () => {
+    assert.match(checkWokwiReadme(keymap(), readme.replace("| Mouse | `36` | `SCK` |", "| Mouse | `35` | `SCK` |"))[0], /Mouse is 35\/SCK/);
+  });
+});
+
+describe("hardware/wiring.md", () => {
+  it("has a pin table and drawing that are up to date", () => {
+    const text = readFileSync(join(ROOT, "hardware", "wiring.md"), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(fillGenerated(text, keymap(), board), text);
+  });
+
+  it("changes when a button moves to another pin", () => {
+    const text = readFileSync(join(ROOT, "hardware", "wiring.md"), "utf8").replace(/\r\n/g, "\n");
+    const k = keymap();
+    Object.assign(k.buttons.find((b) => b.id === "mouse"), { pin: 35, label: "MOSI" });
+    const updated = fillGenerated(text, k, board);
+    assert.notEqual(updated, text);
+    assert.match(updated, /\| Mouse \| `MOSI` \| `MO` \| 16-pin row, pin 12 from the USB end \| 35 \|/);
+  });
+});
+
+describe("printable case", () => {
+  const ids = keymap().buttons.map((b) => b.id);
+
+  it("fits everything, and its STL files match the design", () => {
+    assert.deepEqual(checkCase(), []);
+  });
+
+  it("has the same button grid as the test remote on screen", () => {
+    const remote = readFileSync(join(ROOT, "laptop", "gui", "js", "remote.js"), "utf8");
+    const rows = [...remote.matchAll(/^\s*\[((?:"\w+"|null)(?:, (?:"\w+"|null))*)\],$/gm)].map((m) => JSON.parse(`[${m[1]}]`));
+    assert.deepEqual(rows, GRID);
+  });
+
+  it("catches buttons, screws and parts that collide", () => {
+    const cases = [
+      [{ topMargin: 9 }, /screw \d hits the home socket/],
+      [{ columnX: [-26, -13, 0, 13, 26] }, /leave only 0\.40 mm/],
+      [{ switchFromEnd: 58 }, /hits the switch/],
+      [{ boardSideGap: 0.4 }, /board's edge is under the lid's lip/],
+      [{ innerHeight: 8.5 }, /battery is taller/],
+      [{ usbOpening: { width: 8, height: 7.5 } }, /USB-C opening does not line up/],
+    ];
+    for (const [change, expected] of cases) {
+      const errors = checkLayout({ ...PARAMS, ...change }, ids);
+      assert.ok(errors.some((e) => expected.test(e)), `${JSON.stringify(change)}: ${errors.join("; ")}`);
+    }
+  });
+
+  it("is a remote-sized object", () => {
+    const L = layout();
+    assert.ok(L.outerWidth <= 80 && L.outerLength <= 200 && L.thickness <= 16, `${L.outerWidth} x ${L.outerLength} x ${L.thickness}`);
+  });
+});
+
+describe("breadboard layout", () => {
+  const fresh = () => breadboardLayout(keymap(), board);
+  const errorsAfter = (change) => {
+    const L = fresh();
+    change(L);
+    return checkBreadboard(L, keymap());
+  };
+  const wire = (L, id, kind) => L.wires.find((w) => w.button === id && w.kind === kind);
+
+  it("places all 15 buttons with no problems", () => {
+    const L = fresh();
+    assert.equal(L.buttons.length, 15);
+    assert.deepEqual(checkBreadboard(L, keymap()), []);
+    assert.ok(L.wires.every((w) => wireLengthMm(w) <= MAX_WIRE_MM));
+  });
+
+  it("joins only its own pin to GND for every press, either way round", () => {
+    const errors = errorsAfter((L) => {
+      wire(L, "up", "ground").from.row = L.buttons.find((b) => b.id === "up").row;
+    });
+    assert.ok(errors.some((e) => /none pressed, .*A0.*GND|none pressed, .*GND.*A0/.test(e)), errors.join("; "));
+    assert.ok(errors.some((e) => /pressing Down joins A0 and A1 and GND/.test(e)), errors.join("; "));
+  });
+
+  it("catches a pin wire in the wrong row beside the board", () => {
+    const errors = errorsAfter((L) => {
+      wire(L, "down", "pin").from.row += 1;
+    });
+    assert.ok(errors.some((e) => /pressing Down joins A1 instead of A1 and GND/.test(e)), errors.join("; "));
+  });
+
+  it("catches overlapping parts, shared holes, holes under the board and long wires", () => {
+    const cases = [
+      [(L) => { L.buttons.find((b) => b.id === "home").row = 20; }, /Home and the board overlap/],
+      [(L) => { L.buttons.find((b) => b.id === "down").row = 4; }, /Up and Down overlap/],
+      [(L) => { wire(L, "ok", "ground").from.column = "j"; }, /along the gap and none pressed, GND and A4 are joined/],
+      [(L) => { wire(L, "back", "ground").from = { ...wire(L, "ok", "ground").from }; }, /Back ground wire and OK ground wire both use Breadboard 1, row 24, a/],
+      [(L) => { wire(L, "home", "pin").from.column = "f"; }, /under the board/],
+      [(L) => { Object.assign(wire(L, "back", "pin").to, { row: 62 }); }, /Back pin wire spans \d+ mm/],
+    ];
+    for (const [change, expected] of cases) {
+      const errors = errorsAfter(change);
+      assert.ok(errors.some((e) => expected.test(e)), `${expected}: ${errors.join("; ")}`);
+    }
+  });
+
+  it("says when the buttons do not fit", () => {
+    const k = keymap();
+    for (let n = 0; n < 4; n++) k.buttons.push({ ...k.buttons[0], id: `extra${n}`, name: `Extra ${n}` });
+    const L = breadboardLayout(k, board);
+    assert.match(L.errors.join("; "), /Extra \d: no room left on Breadboard 1/);
+  });
+
+  it("has a drawing and tables that are up to date", () => {
+    const text = readFileSync(join(ROOT, "hardware", "breadboard.md"), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(fillGenerated(text, keymap(), board, BREADBOARD_GENERATED, "breadboard.md"), text);
+    const svg = readFileSync(join(ROOT, "hardware", "breadboard.svg"), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(breadboardSvg(fresh()), svg);
+    assert.match(svg, /<title id="title">/);
+  });
+});
+
+describe("preview images", () => {
+  it("are valid PNG files", () => {
+    const png = encodePng(2, 1, Buffer.from([255, 0, 0, 0, 0, 255]));
+    assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    assert.equal(png.readUInt32BE(16), 2);
+    const shaded = renderPng([[[0, 0, 0], [10, 0, 0], [0, 10, 0]]], { width: 64 });
+    assert.equal(shaded.readUInt32BE(16), 64);
+  });
+});

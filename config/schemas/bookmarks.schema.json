@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast bookmarks",
+  "description": "Saved pages. Written by the Bookmark button and the Bookmarks screen.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "bookmarks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "url": { "type": "string", "pattern": "^https?://[^\\s]+$" },
+          "savedAt": { "type": "string", "minLength": 1 }
+        },
+        "required": ["id", "title", "url", "savedAt"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["bookmarks"],
+  "additionalProperties": false
+}

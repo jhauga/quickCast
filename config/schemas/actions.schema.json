@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast actions",
+  "description": "What a button can do. Shared by keymap.json and programs.json.",
+  "definitions": {
+    "actionName": {
+      "description": "A named action that the laptop app carries out.",
+      "type": "string",
+      "enum": [
+        "move.up",
+        "move.down",
+        "move.left",
+        "move.right",
+        "select",
+        "back",
+        "home",
+        "tv.connect",
+        "tv.disconnect",
+        "mouse.toggle",
+        "bookmark.save",
+        "preset.1",
+        "preset.2",
+        "preset.3",
+        "media.playPause",
+        "media.volumeUp",
+        "media.volumeDown",
+        "browser.back",
+        "browser.nextTab",
+        "video.exitFullScreenThenBack",
+        "none"
+      ]
+    },
+    "keyName": {
+      "description": "A key the laptop app may press for you. The Windows key is not allowed.",
+      "type": "string",
+      "pattern": "^([a-z0-9]|Space|Enter|Escape|Tab|Backspace|Up|Down|Left|Right|Home|End|PgUp|PgDn|F([1-9]|1[0-2])|Media_Play_Pause|Volume_Up|Volume_Down|Volume_Mute)$"
+    },
+    "modifiers": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["ctrl", "shift", "alt"] },
+      "uniqueItems": true,
+      "maxItems": 3
+    },
+    "sendKeys": {
+      "description": "Press a key, with optional modifier keys held down.",
+      "type": "object",
+      "properties": {
+        "send": { "$ref": "#/definitions/keyName" },
+        "modifiers": { "$ref": "#/definitions/modifiers" }
+      },
+      "required": ["send"],
+      "additionalProperties": false
+    },
+    "action": {
+      "oneOf": [
+        { "$ref": "#/definitions/actionName" },
+        { "$ref": "#/definitions/sendKeys" }
+      ]
+    }
+  }
+}

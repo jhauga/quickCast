@@ -1,0 +1,238 @@
+; Tests for the AutoHotkey host. Prints one line per check and exits 1 if any fail.
+; Run: AutoHotkey64.exe /ErrorStdOut tests\ahk\run.ahk   (npm test runs it when AutoHotkey v2 is installed)
+#Requires AutoHotkey v2.0
+#SingleInstance Off
+#Include ..\..\laptop\lib\All.ahk
+
+global passed := 0, failed := 0
+
+Check(name, condition, detail := "") {
+    global passed, failed
+    if condition {
+        passed += 1
+        FileAppend("ok - " name "`n", "*", "UTF-8")
+    } else {
+        failed += 1
+        FileAppend("not ok - " name (detail != "" ? ": " detail : "") "`n", "*", "UTF-8")
+    }
+}
+
+; A runtime error would otherwise open a dialog and stop the run.
+OnError(Unexpected)
+Unexpected(e, mode) {
+    FileAppend("not ok - unexpected error: " e.Message " (" e.What ", line " e.Line ")`n", "*", "UTF-8")
+    ExitApp(1)
+}
+
+Throws(fn) {
+    try fn()
+    catch
+        return true
+    return false
+}
+
+Paths.Init()
+temp := A_Temp "\quickcast-ahk-test-" A_TickCount
+DirCreate(temp)
+
+; ---- Json ----
+data := Json.Parse('{"name":"Example 55\" TV","n":12,"f":1.5,"t":true,"x":false,"z":null,"list":[1,"two"],"nested":{"a":{}}}')
+Check("Json reads a quote mark in a name", data["name"] == 'Example 55" TV')
+Check("Json keeps numbers as numbers", data["n"] is Integer && data["f"] is Float)
+Check("Json keeps true, false and null", data["t"] == Json.True && data["x"] == Json.False && data["z"] == Json.Null)
+Check("Json.IsTrue reads false and null as no", Json.IsTrue(data["t"]) && !Json.IsTrue(data["x"]) && !Json.IsTrue(data["z"]))
+Check("Json writes back what it read", Json.Stringify(Json.Parse(Json.Stringify(data)), "") == Json.Stringify(data, ""))
+Check("Json reads unicode escapes", Json.Parse('"\u00e9\ud83d\ude00"') == Chr(0xE9) Chr(0xD83D) Chr(0xDE00))
+Check("Json escapes control characters", Json.Quote("a`n" Chr(1)) == '"a\n\u0001"')
+for bad in ['{"a":', '{"a" 1}', '{"a":1,}', '[1,2', '', 'nul', '{"a":1}x', '{"a":1,"a":2}', '"tab`tinside"', "{'a':1}"]
+    Check("Json rejects damaged text " A_Index, Throws(() => Json.Parse(bad)), bad)
+try {
+    Json.Parse('{`n  "a": }')
+    Check("Json reports the line of a mistake", false)
+} catch JsonError as e {
+    Check("Json reports the line of a mistake", InStr(e.Message, "line 2"), e.Message)
+}
+
+; ---- Store: safe saving ----
+path := temp "\settings.json"
+Store.Save(path, Map("a", 1))
+loaded := Store.Load(path)
+Check("Store saves and reads back", loaded.ok && loaded.data["a"] = 1)
+Check("Store leaves no temporary file", !FileExist(temp "\settings.tmp.json"))
+handle := FileOpen(path, "w", "UTF-8-RAW"), handle.Write('{"a": '), handle.Close()
+loaded := Store.Load(path)
+Check("Store marks a damaged file", !loaded.ok && loaded.damaged)
+Check("Store refuses to overwrite a damaged file", Throws(() => Store.Save(path, Map("a", 2))))
+Check("Store keeps the damaged text", FileRead(path, "UTF-8") == '{"a": ')
+Check("Store does not replace a damaged file with the example", !Store.EnsureFromExample(path, Paths.examples "\settings.json"))
+Check("Store reports a missing file", Store.Load(temp "\none.json").missing)
+Check("Store copies an example on first run", Store.EnsureFromExample(temp "\apps.json", Paths.examples "\apps.json") && FileExist(temp "\apps.json"))
+
+; ---- Validate, with the shipped files ----
+keymap := Store.Load(Paths.config "\keymap.json").data
+Check("the shipped key map passes", !Validate.Keymap(keymap).Length)
+buttons := Map()
+for button in keymap["buttons"]
+    buttons[button["id"]] := button
+Check("the shipped programs.json passes", !Validate.Programs(Store.Load(Paths.config "\programs.json").data, buttons, "home").Length)
+for name in ["settings", "apps", "bookmarks", "presets"] {
+    example := Store.Load(Paths.examples "\" name ".json").data
+    Check("the example " name ".json passes", !Validate.%name%(example).Length)
+}
+
+bad := Json.Parse(Json.Stringify(keymap))
+bad["buttons"][2]["pin"] := bad["buttons"][1]["pin"]
+Check("a pin used twice is rejected", Validate.Keymap(bad).Length)
+bad := Json.Parse(Json.Stringify(keymap))
+bad["buttons"][7]["action"].Delete("hold")
+Check("Home without the disconnect hold is rejected", Validate.Keymap(bad).Length)
+
+apps := Store.Load(Paths.examples "\apps.json").data
+apps["apps"][1]["url"] := "file:///C:/Windows/System32/cmd.exe"
+Check("an app that is not http or https is rejected", Validate.Apps(apps).Length)
+apps := Store.Load(Paths.examples "\apps.json").data
+apps["apps"][3]["path"] := "script.bat"
+Check("a program that is not an .exe is rejected", Validate.Apps(apps).Length)
+bookmarks := Store.Load(Paths.examples "\bookmarks.json").data
+bookmarks["bookmarks"][1]["url"] := "javascript:alert(1)"
+Check("a javascript: bookmark is rejected", Validate.Bookmarks(bookmarks).Length)
+
+Check("an unknown preset step is rejected", Validate.StepProblem(Map("do", "runCommand", "command", "x")) != "")
+Check("a time limit over 120 seconds is rejected", Validate.StepProblem(Map("do", "fullScreen", "timeoutSeconds", 600)) != "")
+Check("the Windows key cannot be pressed", Validate.StepProblem(Map("do", "pressKey", "key", "LWin")) != "")
+Check("Windows as a modifier is rejected", Validate.StepProblem(Map("do", "pressKey", "key", "r", "modifiers", ["win"])) != "")
+Check("a message with a line break is rejected", Validate.StepProblem(Map("do", "showMessage", "text", "a`nb")) != "")
+Check("an extra field in a step is rejected", Validate.StepProblem(Map("do", "openPage", "url", "https://example.com/", "exec", "x")) != "")
+Check("an allowed step passes", Validate.StepProblem(Map("do", "pressKey", "key", "Tab", "modifiers", ["shift"])) = "")
+
+settings := Store.Load(Paths.examples "\settings.json").data
+settings["lastTv"] := Map("name", 'Example 55" TV', "connectedAt", "2026-01-01T20:00:00Z")
+Check("a TV name with a quote mark is allowed", !Validate.Settings(settings).Length)
+settings["tvs"] := []
+Check("a TV list is rejected", Validate.Settings(settings).Length)
+
+; ---- Bridge ----
+Bridge.Load(Paths.laptop "\bridge-messages.json")
+Config.buttons := buttons
+Check("an allowed message passes", Bridge.Check(Map("type", "openApp", "id", "netflix")) = "")
+Check("an unknown message is ignored", Bridge.Check(Map("type", "runCommand", "command", "x")) != "")
+Check("a bad id is ignored", Bridge.Check(Map("type", "openApp", "id", "../x")) != "")
+Check("an extra field is ignored", Bridge.Check(Map("type", "openApp", "id", "netflix", "extra", 1)) != "")
+Check("an unknown button is ignored", Bridge.Check(Map("type", "testButton", "button", "jump", "phase", "down")) != "")
+Check("an unknown setting is ignored", Bridge.Check(Map("type", "saveSetting", "key", "lastTv", "value", "x")) != "")
+Check("a bad confirm token is ignored", Bridge.Check(Map("type", "applyFix", "id", "lidAction", "token", "nope")) != "")
+Check("a title with a line break is ignored", Bridge.Check(Map("type", "renameBookmark", "id", "a", "title", "x`ny")) != "")
+
+; ---- Which program is in front ----
+programs := Store.Load(Paths.config "\programs.json").data["programs"]
+reads := 0
+readUrl(url) {
+    global reads
+    reads += 1
+    return url
+}
+m := Context.Match(programs, "chrome.exe", "Netflix", "chrome.exe", () => readUrl("https://www.netflix.com/watch/123?trackId=1"))
+Check("a Netflix video matches the Netflix block", m.kind = "program" && m.program["id"] = "netflixVideo")
+m := Context.Match(programs, "chrome.exe", "Example", "chrome.exe", () => readUrl("https://www.example.com/"))
+Check("another page matches the browser block", m.kind = "program" && m.program["id"] = "browser")
+reads := 0
+m := Context.Match(programs, "notepad.exe", "Untitled", "chrome.exe", () => readUrl(""))
+Check("another program matches no block", m.kind = "other")
+Check("the address is only read for the browser", reads = 0)
+netflix := programs[1]
+Check("Netflix sends the Up key for Up", Actions.Resolve("up", { kind: "program", program: netflix })["send"] = "Up")
+Check("Home keeps its action in every program", Actions.Resolve("home", { kind: "program", program: netflix }) = "home")
+Check("inside quickCast Up moves the highlight", Actions.Resolve("up", { kind: "quickcast" }) = "move.up")
+Check("key strings are built safely", Actions.KeyString("Tab", ["shift"]) == "+{Tab}" && Actions.KeyString("f", []) == "f"
+    && Actions.KeyString("Tab", ["ctrl", "alt"]) == "^!{Tab}")
+
+; ---- Press and hold ----
+Config.buttons := buttons
+Config.buttonOrder := []
+for button in keymap["buttons"]
+    Config.buttonOrder.Push(button["id"])
+Config.settings := Map("homeHoldMs", 300)
+events := []
+Keys.Init((id, kind) => events.Push(id ":" kind))
+Keys.Down("home", true), Sleep(100), Keys.Up("home")
+Check("a short Home press runs the press action only", events.Length = 1 && events[1] = "home:press", Json.Stringify(events, ""))
+events.Length := 0
+Keys.Down("home", true), Sleep(500), Keys.Up("home")
+Check("holding Home runs the hold action only", events.Length = 1 && events[1] = "home:hold", Json.Stringify(events, ""))
+events.Length := 0
+Keys.Down("up", true), Keys.Down("up", true), Keys.Up("up")
+Check("a held arrow repeats", events.Length = 3 && events[2] = "up:repeat", Json.Stringify(events, ""))
+events.Length := 0
+original := Keys.GetOwnPropDesc("ModifierHeld")
+Keys.DefineProp("ModifierHeld", { call: (*) => true })
+Keys.Down("preset2"), Keys.Up("preset2")
+Keys.DefineProp("ModifierHeld", original)
+Check("F23 with Windows + Shift held (a Copilot key) does nothing", events.Length = 0, Json.Stringify(events, ""))
+Keys.Down("preset2"), Keys.Up("preset2")
+Check("F23 alone still runs Preset 2", events.Length = 2 && events[1] = "preset2:down", Json.Stringify(events, ""))
+events.RemoveAt(1, events.Length)
+source := FileRead(Paths.laptop "\lib\Keys.ahk")
+Check("remote hotkeys have no * prefix", InStr(source, 'Hotkey("$" key,') && !InStr(source, 'Hotkey("*'))
+
+; ---- Mouse mode speed ----
+step := Mouse.Step(Map("right", 1000), 1500, 12, 800)
+Check("mouse moves at the set speed", step[1] = 12 && step[2] = 0)
+step := Mouse.Step(Map("right", 1000), 2000, 12, 800)
+Check("mouse doubles speed after a long hold", step[1] = 24)
+step := Mouse.Step(Map("up", 1000, "left", 1000), 1100, 12, 800)
+Check("two arrows move on a slant", step[1] = -12 && step[2] = -12)
+
+; ---- Setup check readings ----
+Check("Node.js 18.17 or newer is accepted", Setup.NodeIsNewEnough("v26.12.1") && Setup.NodeIsNewEnough("v18.17.0"))
+Check("older Node.js is not accepted", !Setup.NodeIsNewEnough("v18.16.1") && !Setup.NodeIsNewEnough("v16.0.0") && !Setup.NodeIsNewEnough(""))
+sample := "Power Setting GUID: 5ca83367-6e45-459f-a27b-476b1d01c936  (Lid close action)`r`n"
+    . "  Possible Setting Index: 000`r`n  Current AC Power Setting Index: 0x00000001`r`n  Current DC Power Setting Index: 0x00000000`r`n"
+lid := WindowsOs.ParseLid(sample)
+Check("the lid setting is read from powercfg", lid.readable && lid.ac = 1 && lid.dc = 0)
+Check("an unreadable lid setting is reported", !WindowsOs.ParseLid("").readable)
+Setup.tokens := Map()
+token := Setup.Token("lidAction-fix")
+Check("a wrong confirm token is refused", !Setup.TakeToken("lidAction-fix", "0000000000000000"))
+Check("the right confirm token works once", Setup.TakeToken("lidAction-fix", token) && !Setup.TakeToken("lidAction-fix", token))
+Check("a fix without confirmation changes nothing", Setup.ApplyFix("lidAction", "0000000000000000") != "")
+
+; ---- The Cast panel, the browser and bookmarks ----
+Check("a TV name with a quote mark matches exactly", WindowsOs.ItemMatches('Example 55" TV', [], 'Example 55" TV'))
+Check("a TV name can match a text line", WindowsOs.ItemMatches("Device", ["Example TV", "Connected"], "Example TV"))
+Check("a TV name must match exactly", !WindowsOs.ItemMatches("example tv", [], "Example TV"))
+Check("an Edge title is cleaned", BrowserPage.CleanTitle("Example Domain and 2 more pages - Profile 1 - Microsoft" Chr(0x200B) " Edge") == "Example Domain")
+Check("a Chrome title is cleaned", BrowserPage.CleanTitle("Example Video - Google Chrome") == "Example Video")
+Check("bookmark titles lose line breaks", Library.CleanText("  Example`n  Show  ", 200) == "Example Show")
+Config.bookmarks := []
+Check("new bookmark ids are allowed ids", Validate.IsId(Library.NewId()))
+
+; ---- Opening things ----
+Check("only http and https pages open", !Opener.OpenUrl("file:///C:/Windows/System32/cmd.exe").ok)
+Setup.nodePath := ""
+Check("opening without Node.js says why", InStr(Opener.Run(["--chrome", "https://example.com/"], 5).why, "Node.js"))
+Os.Detect()
+if Setup.FindNode().found && FileExist(Paths.toExplorerCli) {
+    Config.apps := Store.Load(Paths.examples "\apps.json").data["apps"]
+    Opener.WriteConfig()
+    Opener.dryRun := true
+    result := Opener.OpenUrl("https://www.example.com/watch?a=1&b=" Chr(34) "x")
+    Check("a page goes through to-explorer (dry run)", result.ok, result.why)
+    result := Opener.OpenApp(Config.FindById(Config.apps, "notepad"))
+    Check("a program on the app list goes through to-explorer (dry run)", result.ok, result.why)
+    Opener.dryRun := false
+} else {
+    FileAppend("# skipped the to-explorer checks: Node.js or to-explorer is missing`n", "*", "UTF-8")
+}
+
+; ---- Start with Windows ----
+Startup.folder := temp
+Check("start with Windows begins off", !Startup.IsOn())
+Check("turning it on creates the shortcut", Startup.Set(true) && FileExist(temp "\quickCast.lnk"))
+FileGetShortcut(temp "\quickCast.lnk", &target, , &shortcutArgs)
+Check("the shortcut starts quickCast.ahk with AutoHotkey", target = A_AhkPath && InStr(shortcutArgs, "quickCast.ahk"))
+Check("turning it off deletes the shortcut", Startup.Set(false) && !FileExist(temp "\quickCast.lnk"))
+Check("turning it off twice is fine", Startup.Set(false))
+
+DirDelete(temp, 1)
+FileAppend("# passed " passed ", failed " failed "`n", "*", "UTF-8")
+ExitApp(failed ? 1 : 0)

@@ -1,0 +1,50 @@
+# Local tooling and scratch space
+.claude/
+.dump/
+.tmp/
+task.bat
+*.code-workspace
+PLAN.md
+
+# Dependencies
+node_modules/
+
+# Build output
+.pio/
+build/
+dist/
+out/
+*.bin
+*.elf
+*.map
+
+# Personal files, created from config/examples/ on first run
+config/settings.json
+config/apps.json
+config/bookmarks.json
+config/presets.json
+
+# Files the app writes while saving or generating
+*.tmp.json
+config/*.bak
+config/*.damaged-*
+
+# Operating system and editor files
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+
+# Project files that a global ignore file may hide.
+# Only the CI workflows and the recommended extensions are shared.
+!.gitignore
+!package-lock.json
+!.github/
+.github/*
+!.github/workflows/
+!.vscode/
+.vscode/*
+!.vscode/extensions.json
+!hardware/wokwi/.vscode/
+hardware/wokwi/.vscode/*
+!hardware/wokwi/.vscode/extensions.json

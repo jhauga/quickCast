@@ -1,0 +1,60 @@
+{
+  "description": "Messages the quickCast screen may send to the AutoHotkey host. The host ignores any other message, field or value. Field kinds are checked in laptop/lib/Bridge.ahk.",
+  "messages": {
+    "ready": {},
+    "openApp": {
+      "id": "id"
+    },
+    "openBookmark": {
+      "id": "id"
+    },
+    "renameBookmark": {
+      "id": "id",
+      "title": "text"
+    },
+    "deleteBookmark": {
+      "id": "id"
+    },
+    "runPreset": {
+      "slot": "slot"
+    },
+    "stopPreset": {},
+    "savePreset": {
+      "preset": "preset"
+    },
+    "saveSetting": {
+      "key": "settingKey",
+      "value": "settingValue"
+    },
+    "runSetupCheck": {},
+    "applyFix": {
+      "id": "id",
+      "token": "token"
+    },
+    "undoFix": {
+      "id": "id",
+      "token": "token"
+    },
+    "connectTv": {},
+    "cancelConnect": {},
+    "pickTv": {},
+    "disconnectTv": {},
+    "continueOnLaptop": {},
+    "showDesktop": {},
+    "testButton": {
+      "button": "button",
+      "phase": "phase"
+    },
+    "selfTestResult": {
+      "result": "object"
+    }
+  },
+  "settingKeys": [
+    "displayMode",
+    "afterConnect",
+    "homeHoldMs",
+    "mouseSpeed",
+    "testMode",
+    "startWithWindows"
+  ]
+}

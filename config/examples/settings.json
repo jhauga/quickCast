@@ -1,0 +1,13 @@
+{
+  "displayMode": "automatic",
+  "afterConnect": "home",
+  "homeHoldMs": 2000,
+  "connectTimeoutSeconds": 30,
+  "mouse": {
+    "speed": 12,
+    "fastAfterMs": 800
+  },
+  "testMode": false,
+  "lastTv": null,
+  "restore": {}
+}
