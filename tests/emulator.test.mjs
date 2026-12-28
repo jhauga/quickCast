@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -33,9 +33,10 @@ describe("emulated remote", { skip: !compiler && "no g++ or clang++ found" }, ()
     return { events: timed.map((line) => line.replace(/^\d+ /, "")), timed, status: result.status, stderr: result.stderr };
   }
 
-  it("builds the unchanged remote program", () => {
+  it("builds the unchanged remote program, and the receiver beside it", () => {
     assert.deepEqual(built.errors, []);
     assert.ok(built.ok);
+    assert.ok(existsSync(built.receiver), "quickcast-receiver was built");
   });
 
   it("starts the way the board does", () => {

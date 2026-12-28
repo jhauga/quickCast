@@ -4,13 +4,21 @@
 // and the keys the program sends over its pretend Bluetooth go to Windows, the way the
 // laptop's Bluetooth would deliver them. The window never takes the keyboard focus, so
 // the keys reach whichever window is in front, as they would from the real remote.
-// Windows only. See esp32/emulator/README.md.
+//
+// With --laptop, the pretend Bluetooth becomes a real connection over the home network
+// to quickcast-receiver on a second computer, and every key goes there instead. No key
+// reaches this computer's Windows in that mode. Windows only. See esp32/emulator/README.md.
 #ifndef UNICODE
 #define UNICODE
 #endif
 #ifndef _UNICODE
 #define _UNICODE
 #endif
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0600
+#endif
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
@@ -19,16 +27,20 @@
 #include <cstdlib>
 #include <cstring>
 #include <cwchar>
+#include <chrono>
+#include <condition_variable>
 #include <cwctype>
 #include <deque>
 #include <fstream>
-#include <map>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "held_keys.h"
 #include "hid_keys.h"
 #include "remote_layout.h"
+#include "remote_link.h"
 
 static_assert(VK_F13 == 0x7C && VK_F24 == 0x87, "hid_keys.h: function keys");
 static_assert(VK_MEDIA_PLAY_PAUSE == 0xB3 && VK_VOLUME_UP == 0xAF && VK_VOLUME_DOWN == 0xAE && VK_VOLUME_MUTE == 0xAD, "hid_keys.h: media keys");
@@ -37,6 +49,7 @@ namespace {
 
 constexpr UINT WM_FIRMWARE_LINE = WM_APP + 1;
 constexpr UINT WM_FIRMWARE_EXIT = WM_APP + 2;
+constexpr UINT WM_LINK_STATE = WM_APP + 3;
 constexpr UINT_PTR kTickTimer = 1;
 constexpr DWORD kExitSleep = 3;
 constexpr int kLogLines = 9;
@@ -51,6 +64,11 @@ const wchar_t *const kGauges[] = {L"max17048", L"lc709203f", L"none"};
 const wchar_t *const kGaugeNames[] = {L"MAX17048", L"LC709203F", L"None"};
 
 enum class Power { Off, Awake, Asleep };
+
+// The link to the laptop, with --laptop. Off: not wanted. Looking: trying about once a
+// second. Connected: the receiver accepted the code. Refused: it said no, and the
+// window stops trying until the link switch is turned off and on.
+enum class LinkState { Off, Looking, Connected, Refused };
 
 // Colours, from the project's palette: light background, dark remote, blue accent.
 const COLORREF kPage = RGB(0xf8, 0xfa, 0xfc);
@@ -70,11 +88,6 @@ const COLORREF kWait = RGB(0xea, 0x58, 0x0c);
 const COLORREF kOff = RGB(0x94, 0xa3, 0xb8);
 
 enum Control { kPowerToggle, kLinkToggle, kBatteryDown, kBatteryUp, kGaugeCycle, kSkip, kKeysToggle, kControlCount };
-
-struct Held {
-  hid::WindowsKey key;
-  DWORD nextRepeat;
-};
 
 struct App {
   HWND hwnd = nullptr;
@@ -106,10 +119,9 @@ struct App {
   bool latched[layout::kButtonCount] = {};
   int lastButton = -1;
 
-  // Keys held down in Windows, and how Windows repeats a held key.
-  std::map<uint8_t, Held> held;
-  DWORD repeatDelay = 500;
-  DWORD repeatPeriod = 33;
+  // Keys held down in Windows, and how Windows repeats a held key. The press, repeat
+  // and release-all logic is shared with quickcast-receiver in held_keys.h.
+  hid::HeldKeys held;
 
   std::deque<std::wstring> log;
   RECT controls[kControlCount] = {};
@@ -120,9 +132,37 @@ struct App {
   size_t scriptAt = 0;
   DWORD scriptWaitUntil = 0;
   bool scripted = false;
+  bool hidden = false;
 };
 
 App app;
+
+// The link to the laptop. The window thread asks for a connection and sends key lines;
+// a worker thread connects, reads, sends keep-alives and posts each change of state
+// to the window, as readBoard does for the board's lines.
+struct Link {
+  bool enabled = false;      // --laptop was given
+  std::wstring laptop;       // the name or address as typed, for the window
+  std::string host;
+  std::string port = std::to_string(link::kDefaultPort);
+  std::string code;
+
+  // Shared with the worker thread, under lock.
+  std::mutex lock;
+  std::condition_variable changed;
+  bool want = false;              // the window wants a connection
+  bool stop = false;              // the program is ending
+  SOCKET sock = INVALID_SOCKET;   // the accepted connection, or none
+  DWORD lastSent = 0;
+  int heldCount = 0;              // keys down on the laptop, for the keep-alive rate
+
+  // The window's view.
+  LinkState state = LinkState::Off;
+  std::wstring reason;
+  HANDLE thread = nullptr;
+};
+
+Link lk;
 
 int S(double v) { return static_cast<int>(v * app.scale + 0.5); }
 
@@ -168,10 +208,296 @@ int buttonByUsage(uint8_t page, uint16_t usage) {
 
 bool isDown(int i) { return app.mouseButton == i || app.latched[i]; }
 
+// ---- The link to the laptop ----
+
+// What a refusal or a lost connection means, in plain words for the window.
+std::wstring plainReason(const std::string &reason) {
+  if (reason == link::kReasonWrongCode) return L"wrong link code";
+  if (reason == link::kReasonWrongVersion) return L"its link version differs from this one";
+  if (reason == link::kReasonNotPrivate) return L"this computer's address is not on a private network";
+  if (reason == link::kReasonReplaced) return L"another on-screen remote took its place";
+  if (reason == link::kReasonClosing) return L"the receiver stopped";
+  if (reason == link::kReasonSilence) return L"it heard nothing for 5 s";
+  if (reason == link::kReasonNoHello) return L"the link code did not arrive in time";
+  if (reason == link::kReasonLineTooLong || reason == link::kReasonUnknownLine || reason == link::kReasonUnknownKey) return L"it did not understand a line";
+  return widen(reason);
+}
+
+// A refusal the window must not retry on its own: trying again would get the same
+// answer, or would fight another on-screen remote for the laptop.
+bool finalRefusal(const std::string &reason) {
+  return reason == link::kReasonWrongCode || reason == link::kReasonWrongVersion || reason == link::kReasonNotPrivate || reason == link::kReasonReplaced;
+}
+
+void postLinkState(LinkState state, const std::wstring &reason) {
+  PostMessageW(app.hwnd, WM_LINK_STATE, static_cast<WPARAM>(state), reinterpret_cast<LPARAM>(new std::wstring(reason)));
+}
+
+bool sendRaw(SOCKET s, const char *data, int size) {
+  while (size > 0) {
+    const int n = send(s, data, size, 0);
+    if (n <= 0) return false;
+    data += n;
+    size -= n;
+  }
+  return true;
+}
+
+// Sends one line to the laptop, if connected. Called on the window thread for keys
+// and on the worker thread for keep-alives, so it takes the lock.
+void linkSend(const std::string &text) {
+  std::lock_guard<std::mutex> guard(lk.lock);
+  if (lk.sock == INVALID_SOCKET) return;
+  const std::string line = text + "\n";
+  sendRaw(lk.sock, line.data(), static_cast<int>(line.size()));
+  lk.lastSent = GetTickCount();
+}
+
+// Resolves the laptop's IPv4 address, connects, and sends the first line. Returns the
+// accepted connection, or INVALID_SOCKET with the reason and whether to stop trying.
+SOCKET connectToLaptop(std::string &why, bool &final) {
+  final = false;
+  addrinfo hints = {};
+  hints.ai_family = AF_INET;  // the receiver listens on IPv4 only
+  hints.ai_socktype = SOCK_STREAM;
+  addrinfo *found = nullptr;
+  if (getaddrinfo(lk.host.c_str(), lk.port.c_str(), &hints, &found) != 0 || !found) {
+    why = "no computer with that name was found";
+    return INVALID_SOCKET;
+  }
+  SOCKET s = socket(AF_INET, SOCK_STREAM, 0);
+  if (s == INVALID_SOCKET) {
+    freeaddrinfo(found);
+    why = "no socket";
+    return INVALID_SOCKET;
+  }
+  u_long nonBlocking = 1;
+  ioctlsocket(s, FIONBIO, &nonBlocking);
+  const int started = connect(s, found->ai_addr, static_cast<int>(found->ai_addrlen));
+  freeaddrinfo(found);
+  if (started != 0 && WSAGetLastError() != WSAEWOULDBLOCK) {
+    closesocket(s);
+    why = "could not connect";
+    return INVALID_SOCKET;
+  }
+  fd_set writable, failed;
+  FD_ZERO(&writable);
+  FD_ZERO(&failed);
+  FD_SET(s, &writable);
+  FD_SET(s, &failed);
+  timeval wait = {1, 500000};
+  const int ready = select(0, nullptr, &writable, &failed, &wait);
+  int error = 0;
+  int errorSize = sizeof error;
+  getsockopt(s, SOL_SOCKET, SO_ERROR, reinterpret_cast<char *>(&error), &errorSize);
+  if (ready <= 0 || FD_ISSET(s, &failed) || error != 0) {
+    closesocket(s);
+    why = ready == 0 ? "no answer from that address" : error == WSAECONNREFUSED ? "no receiver is listening there" : "could not connect";
+    return INVALID_SOCKET;
+  }
+  nonBlocking = 0;
+  ioctlsocket(s, FIONBIO, &nonBlocking);
+
+  char hello[link::kMaxLine + 2];
+  const int n = link::writeHello(hello, sizeof hello, lk.code.c_str());
+  if (!sendRaw(s, hello, n)) {
+    closesocket(s);
+    why = "could not send the link code";
+    return INVALID_SOCKET;
+  }
+  link::LineReader reader;
+  const DWORD until = GetTickCount() + link::kHelloTimeoutMs;
+  while (static_cast<LONG>(until - GetTickCount()) > 0) {
+    fd_set readable;
+    FD_ZERO(&readable);
+    FD_SET(s, &readable);
+    timeval slice = {0, 100000};
+    if (select(0, &readable, nullptr, nullptr, &slice) <= 0) continue;
+    char chunk[64];
+    const int got = recv(s, chunk, sizeof chunk, 0);
+    if (got <= 0) break;
+    for (int i = 0; i < got; ++i) {
+      if (reader.push(chunk[i]) != link::LineReader::Line) continue;
+      link::Message m;
+      if (link::parse(reader.line(), m) && m.kind == link::Kind::Ok) return s;
+      closesocket(s);
+      if (link::parse(reader.line(), m) && (m.kind == link::Kind::Refused || m.kind == link::Kind::Bye)) {
+        why = m.reason;
+        final = finalRefusal(m.reason);
+      } else {
+        why = "an unexpected first answer";
+      }
+      return INVALID_SOCKET;
+    }
+  }
+  closesocket(s);
+  why = "no answer to the link code";
+  return INVALID_SOCKET;
+}
+
+// The worker thread: connects whenever the window wants a connection, reads the
+// receiver's lines, sends keep-alives, and reports each change.
+DWORD WINAPI linkWorker(void *) {
+  for (;;) {
+    std::unique_lock<std::mutex> guard(lk.lock);
+    lk.changed.wait(guard, [] { return lk.want || lk.stop; });
+    if (lk.stop) return 0;
+    guard.unlock();
+
+    std::string why;
+    bool final = false;
+    const SOCKET s = connectToLaptop(why, final);
+    if (s == INVALID_SOCKET) {
+      guard.lock();
+      if (final) lk.want = false;
+      const bool wanted = lk.want;
+      guard.unlock();
+      if (final) postLinkState(LinkState::Refused, plainReason(why));
+      else if (wanted) postLinkState(LinkState::Looking, widen(why));
+      guard.lock();
+      lk.changed.wait_for(guard, std::chrono::milliseconds(1000), [] { return !lk.want || lk.stop; });
+      continue;
+    }
+
+    guard.lock();
+    if (!lk.want || lk.stop) {
+      guard.unlock();
+      closesocket(s);
+      continue;
+    }
+    lk.sock = s;
+    lk.lastSent = GetTickCount();
+    lk.heldCount = 0;
+    guard.unlock();
+    postLinkState(LinkState::Connected, L"");
+
+    link::LineReader reader;
+    DWORD lastHeard = GetTickCount();
+    std::string downWhy;
+    bool retry = true;
+    bool ended = false;
+    while (!ended) {
+      fd_set readable;
+      FD_ZERO(&readable);
+      FD_SET(s, &readable);
+      timeval slice = {0, 50000};
+      const int ready = select(0, &readable, nullptr, nullptr, &slice);
+      if (ready > 0) {
+        char chunk[256];
+        const int got = recv(s, chunk, sizeof chunk, 0);
+        if (got <= 0) {
+          downWhy = "the connection closed";
+          break;
+        }
+        lastHeard = GetTickCount();
+        for (int i = 0; i < got && !ended; ++i) {
+          if (reader.push(chunk[i]) != link::LineReader::Line) continue;
+          link::Message m;
+          if (!link::parse(reader.line(), m) || m.kind != link::Kind::Bye) continue;  // ping, and anything else, means only "still here"
+          downWhy = m.reason;
+          retry = !finalRefusal(m.reason);
+          ended = true;
+        }
+        if (ended) break;
+      }
+      const DWORD now = GetTickCount();
+      if (now - lastHeard >= link::kIdleSilenceMs) {
+        downWhy = link::kReasonSilence;
+        break;
+      }
+      guard.lock();
+      const bool wanted = lk.want && !lk.stop;
+      const DWORD every = lk.heldCount > 0 ? link::kHeldKeepAliveMs : link::kIdleKeepAliveMs;
+      const bool due = now - lk.lastSent >= every;
+      guard.unlock();
+      if (!wanted) {
+        downWhy = "";
+        break;
+      }
+      if (due) linkSend("ping");
+    }
+
+    guard.lock();
+    closesocket(lk.sock);
+    lk.sock = INVALID_SOCKET;
+    lk.heldCount = 0;
+    const bool wanted = lk.want && !lk.stop;
+    if (!retry) lk.want = false;
+    guard.unlock();
+    if (!wanted) postLinkState(LinkState::Off, L"");
+    else if (!retry) postLinkState(LinkState::Refused, plainReason(downWhy));
+    else postLinkState(LinkState::Looking, plainReason(downWhy));
+  }
+}
+
+// The window asks for the connection, or asks for it to end.
+void linkWant(bool on) {
+  if (!lk.enabled) return;
+  {
+    std::lock_guard<std::mutex> guard(lk.lock);
+    lk.want = on;
+    if (!on && lk.sock != INVALID_SOCKET) {
+      const char bye[] = "bye closing\n";
+      sendRaw(lk.sock, bye, sizeof bye - 1);
+      shutdown(lk.sock, SD_BOTH);  // the worker's recv returns, and it reports Off
+    }
+  }
+  lk.changed.notify_all();
+  if (on && lk.state != LinkState::Connected) {
+    lk.state = LinkState::Looking;
+    lk.reason.clear();
+    redraw();
+  }
+}
+
+void linkStart() {
+  lk.thread = CreateThread(nullptr, 0, linkWorker, nullptr, 0, nullptr);
+}
+
+void linkStop() {
+  if (!lk.enabled) return;
+  linkWant(false);
+  {
+    std::lock_guard<std::mutex> guard(lk.lock);
+    lk.stop = true;
+  }
+  lk.changed.notify_all();
+  if (lk.thread) {
+    WaitForSingleObject(lk.thread, 2000);
+    CloseHandle(lk.thread);
+    lk.thread = nullptr;
+  }
+}
+
+// A key line for the laptop: "key down keyboard 0x6E". Nothing goes when Keys to
+// laptop is off, as nothing goes to Windows when Keys to Windows is off.
+void linkKey(const char *kind, uint8_t page, uint16_t usage) {
+  if (!app.sendKeys) return;
+  char line[link::kMaxLine + 2];
+  const int n = link::writeKey(line, sizeof line, kind, page, usage);
+  std::lock_guard<std::mutex> guard(lk.lock);
+  if (lk.sock == INVALID_SOCKET) return;
+  sendRaw(lk.sock, line, n);
+  lk.lastSent = GetTickCount();
+  if (std::strcmp(kind, "down") == 0) ++lk.heldCount;
+  else if (std::strcmp(kind, "up") == 0 && lk.heldCount > 0) --lk.heldCount;
+}
+
+void linkReleaseAll() {
+  {
+    std::lock_guard<std::mutex> guard(lk.lock);
+    if (lk.sock == INVALID_SOCKET) return;
+    lk.heldCount = 0;
+  }
+  linkSend("key release-all");
+}
+
 // ---- Keys to Windows ----
 
-void sendToWindows(const hid::WindowsKey &key, bool down) {
-  if (!app.sendKeys) return;
+// The one place a key reaches Windows. hid::HeldKeys calls it for each press, repeat
+// and release. With --laptop nothing is ever held here, so nothing reaches it.
+void sendToWindows(const hid::WindowsKey &key, bool down, void *) {
+  if (!app.sendKeys || lk.enabled) return;
   INPUT in = {};
   in.type = INPUT_KEYBOARD;
   in.ki.wVk = key.vk;
@@ -181,38 +507,33 @@ void sendToWindows(const hid::WindowsKey &key, bool down) {
 }
 
 void keyDown(const hid::WindowsKey &key) {
-  sendToWindows(key, true);
-  app.held[key.vk] = {key, GetTickCount() + app.repeatDelay};
+  if (lk.enabled) return;
+  app.held.down(key, GetTickCount());
 }
 
 void keyUp(const hid::WindowsKey &key) {
-  if (app.held.erase(key.vk)) sendToWindows(key, false);
+  if (lk.enabled) return;
+  app.held.up(key);
 }
 
-// No key may stay down in Windows when the link drops or the remote stops.
+// No key may stay down in Windows when the link drops or the remote stops. With
+// --laptop the receiver lets go of its keys on its own when the connection ends, and
+// is asked to when Keys to laptop is turned off.
 void releaseHeldKeys() {
-  for (const auto &entry : app.held) sendToWindows(entry.second.key, false);
-  app.held.clear();
+  if (lk.enabled) linkReleaseAll();
+  else app.held.releaseAll();
 }
 
-void repeatHeldKeys() {
-  const DWORD now = GetTickCount();
-  for (auto &entry : app.held) {
-    Held &h = entry.second;
-    if (!h.key.repeats || static_cast<LONG>(now - h.nextRepeat) < 0) continue;
-    sendToWindows(h.key, true);
-    h.nextRepeat = now + app.repeatPeriod;
-  }
-}
+void repeatHeldKeys() { app.held.repeat(GetTickCount()); }
 
 void readRepeatSettings() {
   int delay = 1;
   DWORD speed = 31;
   SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, &delay, 0);
   SystemParametersInfoW(SPI_GETKEYBOARDSPEED, 0, &speed, 0);
-  app.repeatDelay = static_cast<DWORD>((delay + 1) * 250);                  // 0 to 3: 250 to 1000 ms
+  const DWORD repeatDelay = static_cast<DWORD>((delay + 1) * 250);                    // 0 to 3: 250 to 1000 ms
   const double perSecond = 2.5 + (30.0 - 2.5) * static_cast<double>(speed) / 31.0;  // 0 to 31: about 2.5 to 30
-  app.repeatPeriod = static_cast<DWORD>(1000.0 / perSecond);
+  app.held.setRepeat(repeatDelay, static_cast<DWORD>(1000.0 / perSecond));
 }
 
 // ---- The emulated board's process ----
@@ -258,6 +579,7 @@ DWORD WINAPI readBoard(void *arg) {
 
 void stopBoard() {
   ++app.generation;  // messages still on their way from this process are ignored
+  linkWant(false);   // the remote sleeps or is switched off: the connection closes
   if (app.process) {
     TerminateProcess(app.process, 0);
     CloseHandle(app.process);
@@ -275,9 +597,11 @@ void stopBoard() {
 // at that moment start held, as their pins would.
 bool startBoard(uint64_t wakeMask) {
   stopBoard();
+  // With --laptop the board starts with no link, and is told "link 1" when the
+  // receiver accepts the code. The pretend connection delay is only for the pretend link.
   std::wstringstream cmd;
-  cmd << L'"' << app.firmwarePath << L"\" --clock real --link " << (app.link ? 1 : 0) << L" --battery " << app.battery
-      << L" --gauge " << kGauges[app.gauge] << L" --connect-delay " << kConnectDelayMs;
+  cmd << L'"' << app.firmwarePath << L"\" --clock real --link " << (app.link && !lk.enabled ? 1 : 0) << L" --battery " << app.battery
+      << L" --gauge " << kGauges[app.gauge] << L" --connect-delay " << (lk.enabled ? 0 : kConnectDelayMs);
   if (wakeMask) cmd << L" --wake-mask " << std::hex << wakeMask << std::dec;
   for (int i = 0; i < layout::kButtonCount; ++i) {
     if (isDown(i)) cmd << L" --low " << layout::kButtons[i].gpio;
@@ -319,6 +643,7 @@ bool startBoard(uint64_t wakeMask) {
   HANDLE watched = nullptr;
   DuplicateHandle(GetCurrentProcess(), pi.hProcess, GetCurrentProcess(), &watched, 0, FALSE, DUPLICATE_SAME_ACCESS);
   CloseHandle(CreateThread(nullptr, 0, readBoard, new Reader{outRead, watched, app.hwnd, app.generation}, 0, nullptr));
+  if (lk.enabled && app.link) linkWant(true);  // the remote woke or was switched on: connect again
   redraw();
   return true;
 }
@@ -376,7 +701,9 @@ void onBoardLine(const std::string &raw) {
     const int button = buttonByUsage(pageId, usage);
     const std::wstring who = button >= 0 ? std::wstring(L" (") + layout::kButtons[button].name + L")" : L"";
     const bool sent = reach == "sent";
-    if (sent) {
+    if (sent && lk.enabled) {
+      linkKey(kind.c_str(), pageId, usage);
+    } else if (sent) {
       if (kind == "down") keyDown(key);
       else if (kind == "up") keyUp(key);
       else {
@@ -414,6 +741,7 @@ void onBoardExit(DWORD code) {
   app.process = nullptr;
   app.paired = false;
   releaseHeldKeys();
+  linkWant(false);
   if (code == kExitSleep) {
     app.power = Power::Asleep;
     note(L"          A button that wakes the remote starts it again");
@@ -473,8 +801,40 @@ void setPower(bool on) {
 
 void setLink(bool on) {
   app.link = on;
+  if (lk.enabled) {
+    // The switch is the link to the laptop: off disconnects and stays off, on connects.
+    if (on && app.power == Power::Awake) linkWant(true);
+    if (!on) {
+      linkWant(false);
+      lk.state = LinkState::Off;
+      lk.reason.clear();
+    }
+    note(on ? L"          Link to laptop on" : L"          Link to laptop off");
+    redraw();
+    return;
+  }
   tellBoard(on ? "link 1" : "link 0");
   note(on ? L"          Laptop Bluetooth on" : L"          Laptop Bluetooth off");
+}
+
+// A change the worker thread reported. The board is told "link 1" and "link 0" here,
+// so the real connection stands in for the Bluetooth link.
+void onLinkState(LinkState state, const std::wstring &reason) {
+  const LinkState was = lk.state;
+  if (state == LinkState::Looking && was == LinkState::Looking && reason == lk.reason) return;  // the same failure, once a second
+  lk.state = state;
+  lk.reason = reason;
+  if (state == LinkState::Connected) {
+    tellBoard("link 1");
+    note(L"          Connected to " + lk.laptop);
+  } else {
+    if (was == LinkState::Connected) tellBoard("link 0");
+    if (state == LinkState::Refused) note(L"          Refused by " + lk.laptop + L": " + reason);
+    else if (was == LinkState::Connected && !reason.empty()) note(L"          Connection to " + lk.laptop + L" lost: " + reason);
+    else if (was == LinkState::Connected) note(L"          Disconnected from " + lk.laptop);
+    else if (state == LinkState::Looking && !reason.empty()) note(L"          Looking for " + lk.laptop + L": " + reason);
+  }
+  redraw();
 }
 
 void setBattery(int percent) {
@@ -552,7 +912,7 @@ int drawControls(HDC dc, int x, int y) {
   const int half = (kRightWidth - 12) / 2;
   const int right = x + S(half + 12);
   pill(dc, kPowerToggle, L"Power switch", app.power == Power::Off ? L"Off" : L"On", app.power != Power::Off, x, y, half);
-  pill(dc, kLinkToggle, L"Laptop Bluetooth", app.link ? L"On" : L"Off", app.link, right, y, half);
+  pill(dc, kLinkToggle, lk.enabled ? L"Link to laptop" : L"Laptop Bluetooth", app.link ? L"On" : L"Off", app.link, right, y, half);
   y += S(30);
 
   write(dc, app.small, kMuted, L"Battery", {x, y, x + S(60), y + S(24)}, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
@@ -563,7 +923,7 @@ int drawControls(HDC dc, int x, int y) {
   y += S(30);
 
   smallButton(dc, kSkip, L"Skip 5 minutes", {x, y + S(1), x + S(half), y + S(23)});
-  pill(dc, kKeysToggle, L"Keys to Windows", app.sendKeys ? L"On" : L"Off", app.sendKeys, right, y, half);
+  pill(dc, kKeysToggle, lk.enabled ? L"Keys to laptop" : L"Keys to Windows", app.sendKeys ? L"On" : L"Off", app.sendKeys, right, y, half);
   return y + S(34);
 }
 
@@ -579,6 +939,12 @@ int drawStatus(HDC dc, int x, int y) {
   std::wstring status = L"Off";
   if (app.power == Power::Asleep) {
     status = L"Asleep";
+  } else if (app.power == Power::Awake && lk.enabled) {
+    colour = lk.state == LinkState::Connected ? kOn : kWait;
+    if (lk.state == LinkState::Connected) status = L"On, connected to " + lk.laptop;
+    else if (lk.state == LinkState::Refused) status = L"On, refused by " + lk.laptop + L": " + lk.reason;
+    else if (!app.link) status = L"On, link to the laptop off";
+    else status = L"On, looking for " + lk.laptop + (lk.reason.empty() ? L"" : L": " + lk.reason);
   } else if (app.power == Power::Awake) {
     colour = app.paired ? kOn : kWait;
     status = app.paired ? L"On, connected to the laptop" : app.link ? L"On, connecting to the laptop" : L"On, laptop Bluetooth off";
@@ -586,7 +952,9 @@ int drawStatus(HDC dc, int x, int y) {
   dot(dc, box.left + S(10), y + S(10), S(10), colour);
   write(dc, app.text, kText, status, {box.left + S(28), y + S(4), box.right - S(8), y + S(24)}, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
   std::wstring detail;
-  if (app.power == Power::Awake) {
+  if (app.power == Power::Awake && lk.enabled && lk.state == LinkState::Refused) {
+    detail = L"Turn Link to laptop off and on to try again.";
+  } else if (app.power == Power::Awake) {
     detail = L"Chip: " + (app.chip.empty() ? std::wstring(L"none found") : upper(app.chip));
     detail += L".  I2C power " + std::wstring(app.i2cPower == 1 ? L"on" : L"off");
     detail += L".  Battery sent: " + (app.reportedBattery < 0 ? std::wstring(L"not yet") : std::to_wstring(app.reportedBattery) + L"%");
@@ -660,7 +1028,9 @@ int paint(HDC dc, const RECT &client) {
   DeleteObject(page);
   SetBkMode(dc, TRANSPARENT);
   write(dc, app.title, kText, L"quickCast remote", {S(12), S(8), S(kWidth - 12), S(32)}, DT_LEFT | DT_SINGLELINE);
-  write(dc, app.small, kMuted, L"The remote's real program, running on this computer", {S(12), S(32), S(kWidth - 12), S(48)}, DT_LEFT | DT_SINGLELINE);
+  const std::wstring where = lk.enabled ? L"The remote's real program. Its keys go to " + lk.laptop + L" over the home network, not to this computer"
+                                        : L"The remote's real program, running on this computer";
+  write(dc, app.small, kMuted, where, {S(12), S(32), S(kWidth - 12), S(48)}, DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
   const int top = S(58);
   const int remoteBottom = drawRemote(dc, S(12), top);
   const int x = S(12 + kBodyWidth + 16);
@@ -893,6 +1263,12 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_FIRMWARE_EXIT:
       if (static_cast<int>(wp) == app.generation) onBoardExit(static_cast<DWORD>(lp));
       return 0;
+    case WM_LINK_STATE: {
+      std::wstring *reason = reinterpret_cast<std::wstring *>(lp);
+      onLinkState(static_cast<LinkState>(wp), *reason);
+      delete reason;
+      return 0;
+    }
     case WM_PAINT: {
       PAINTSTRUCT ps;
       HDC dc = BeginPaint(hwnd, &ps);
@@ -911,6 +1287,7 @@ LRESULT CALLBACK windowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_CLOSE:
       stopBoard();
+      linkStop();
       DestroyWindow(hwnd);
       return 0;
     case WM_DESTROY:
@@ -975,9 +1352,32 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
       app.sendKeys = false;
     } else if (option == L"--off") {
       startOn = false;
+    } else if (option == L"--hidden") {
+      app.hidden = true;
+    } else if (option == L"--laptop" && !value.empty()) {
+      // "LIVING-ROOM-LAPTOP", "192.168.1.20" or either with ":47815".
+      lk.enabled = true;
+      lk.laptop = value;
+      std::string target = narrow(value);
+      const size_t colon = target.find_last_of(':');
+      if (colon != std::string::npos && colon + 1 < target.size() && target.find_first_not_of("0123456789", colon + 1) == std::string::npos) {
+        lk.port = target.substr(colon + 1);
+        target = target.substr(0, colon);
+      }
+      lk.host = target;
+      ++i;
+    } else if (option == L"--code" && !value.empty()) {
+      lk.code = narrow(value);
+      ++i;
     }
   }
   LocalFree(argv);
+  if (lk.enabled && !link::isValidCode(lk.code.c_str())) {
+    MessageBoxW(nullptr, L"--laptop needs --code with the six-digit link code the receiver shows.", L"quickCast remote", MB_OK | MB_ICONWARNING);
+    return 2;
+  }
+  WSADATA wsa;
+  if (lk.enabled && WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return 2;
 
   makeDpiAware();
   HDC screen = GetDC(nullptr);
@@ -988,6 +1388,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
   app.small = font(L"Segoe UI", 11.5, FW_NORMAL);
   app.label = font(L"Segoe UI", 10.5, FW_NORMAL);
   app.symbol = font(L"Segoe UI Symbol", 15, FW_NORMAL);
+  app.held.setSender(sendToWindows, nullptr);
   readRepeatSettings();
 
   WNDCLASSW wc = {};
@@ -1007,9 +1408,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
   const int h = frame.bottom - frame.top;
   app.hwnd = CreateWindowExW(exStyle, wc.lpszClassName, L"quickCast remote", style, work.right - w - S(16), work.top + S(16), w, h, nullptr, nullptr,
                              instance, nullptr);
-  ShowWindow(app.hwnd, SW_SHOWNOACTIVATE);
+  if (!app.hidden) ShowWindow(app.hwnd, SW_SHOWNOACTIVATE);
   SetTimer(app.hwnd, kTickTimer, 15, nullptr);
 
+  if (lk.enabled) linkStart();
   if (!script.empty()) loadScript(script);
   if (startOn) startBoard(0);
 
@@ -1019,5 +1421,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     DispatchMessageW(&msg);
   }
   releaseHeldKeys();
+  linkStop();
+  if (lk.enabled) WSACleanup();
   return 0;
 }

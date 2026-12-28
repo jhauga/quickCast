@@ -13,7 +13,7 @@ You need:
 - quickCast set up and running, as in [Set up the laptop](set-up-the-laptop.md), steps 1 to 4.
 - The on-screen remote, installed as in [Try without the remote](try-without-the-remote.md), from [Before you start](try-without-the-remote.md#before-you-start) to [2. Open the on-screen remote](try-without-the-remote.md#2-open-the-on-screen-remote). That guide also explains [how to click and hold its buttons](try-without-the-remote.md#3-use-it).
 - For Part 2: the TV, and an account with a streaming service you use. An HDMI cable too, if you have one.
-- For Part 3: a Bluetooth mouse.
+- For Part 3: a Bluetooth mouse, or a second computer on the same home Wi-Fi.
 
 In this guide, the TV is called `Living Room TV`. Yours shows its own name.
 
@@ -77,12 +77,15 @@ Some streaming services keep their picture off a TV that the laptop casts to. Th
 
 ## Part 3: With the lid closed
 
-With the lid closed, you cannot see or click the on-screen remote on the laptop. To try this part now you need a Bluetooth mouse. Without one, it waits for the real remote.
+With the lid closed, you cannot see or click the on-screen remote on the laptop. There are two ways to try this part now. Without either, it waits for the real remote.
+
+- **With a second computer.** Run the on-screen remote on another computer on your home Wi-Fi, and the receiver on the laptop, as [Use it from a second computer](try-without-the-remote.md#use-it-from-a-second-computer) explains. Then nothing touches the laptop at all, which is the closest to the real remote you can get today.
+- **With a Bluetooth mouse.** The on-screen remote shows on the TV, and you click it there.
 
 1. Make sure the laptop keeps running with its lid closed: see [Using the laptop closed](set-up-the-laptop.md#using-the-laptop-closed). Plug the laptop in.
 2. Connect with **Home**, as in Part 2, step 4.
-3. Close the lid. The TV should now be the laptop's only screen, so the on-screen remote should show on the TV.
-4. With the Bluetooth mouse, click the on-screen remote's buttons on the TV: **Home**, the arrows, **OK** and **Back**.
+3. Close the lid. The TV should now be the laptop's only screen. With a Bluetooth mouse, the on-screen remote should show on the TV. From a second computer, the on-screen remote stays where you are.
+4. Press the on-screen remote's buttons: **Home**, the arrows, **OK** and **Back**.
 5. Hold **Home** to disconnect. The TV then has nothing to show, so open the lid to carry on.
 
 Note what happened at each step in the table below.

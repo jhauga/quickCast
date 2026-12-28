@@ -2,6 +2,34 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.11.0] - 2026-12-27
+
+### Added
+
+- The on-screen remote's `--laptop <name or address>[:port]` and `--code <six digits>` options: every key goes to `quickcast-receiver` on that computer over the home network, and none to this computer's Windows. The connection stands in for the Bluetooth link: the board is told `link 1` when the receiver accepts the code and `link 0` when the connection is lost, the connection closes when the board sleeps or is switched off and opens again when it starts, a lost connection is tried again about once a second, and a refusal stops the trying until the link switch is turned off and on. Keep-alives go at least every 200 ms while a key is down and every second otherwise, and 5 s without an answer counts as a lost connection.
+- In that mode the window says where the keys go, the status line names the laptop (connected to it, looking for it, or refused by it with the reason in plain words), **Laptop Bluetooth** becomes **Link to laptop** and **Keys to Windows** becomes **Keys to laptop**. Without `--laptop` the window is unchanged.
+- `--hidden`: the on-screen remote runs without showing its window, for tests and pictures. Scripts and `screenshot` still work.
+- `npm run emulator` passes `--laptop`, `--code`, `--no-keys`, `--off` and `--hidden` through to the on-screen remote.
+- `tests/two-computers.test.mjs`, Windows only and always hidden: the on-screen remote against a Node stand-in for the receiver, then end to end with the real receiver on `127.0.0.1` with `--no-keys`, pressing all 15 buttons by script, sleeping, and waking with the key arriving once.
+- **Use it from a second computer** in `docs/try-without-the-remote.md`: what it does, what each computer needs, starting the receiver, the Windows firewall question and what to tick, starting the on-screen remote with the laptop's address and the code, how to stop, and that it is for a home network only, with new rows under **If something goes wrong**. Part 3 of `docs/test-with-the-tv.md` can now be done from a second computer.
+- The new options, the link's row under **What is real and what is pretend** in `esp32/emulator/README.md`, and what was checked, in `docs/developers.md`.
+
+## [1.0.0-alpha.0.10.0] - 2026-12-27
+
+### Added
+
+- `quickcast-receiver`, in `esp32/emulator/src/receiver.cpp`: the laptop's half of a link between two computers. It listens on the home network for the on-screen remote, checks a six-digit link code in constant time, and presses the keys the remote's program sends with `SendInput`, as the laptop's Bluetooth keyboard driver would from the real remote. One controller at a time, private IPv4 addresses only, only the keys `config/keymap.json` allows, every key let go when the connection ends, on request, after 600 ms without a line while a key is down, and when it stops. Options: `--port`, `--bind`, `--code`, `--no-keys` and `--log`. It builds on Windows and Linux, and prints its lines instead of pressing with `--no-keys`.
+- `esp32/emulator/include/remote_link.h`: the link's lines, limits and timing, its line reader, the code check and the private-address test, with no system include, and `tests/host/remote_link_test.cpp`, which checks it on every compiler.
+- `esp32/emulator/include/held_keys.h`: the keys held down in Windows, their repeat and release-all, now shared by the on-screen remote and the receiver, with the `SendInput` call behind a function a test can replace.
+- `npm run receiver` builds the receiver and runs it, passing arguments after `--` to it. With no compiler it runs the copy already built and says so, so the program can be copied to a laptop without one.
+- `tests/receiver.test.mjs`: the receiver over loopback with Node as the controller, always on `127.0.0.1` with `--no-keys`.
+- The receiver, its options, its lines, the link and its safety points in `esp32/emulator/README.md`, and a paragraph under **The emulator** in `docs/developers.md`.
+
+### Changed
+
+- `tools/emulator.mjs` builds three programs. The on-screen remote's key logic moved into `held_keys.h`, with no change to what it does.
+- Git ignores `.user-tests/`.
+
 ## [1.0.0-alpha.0.9.0] - 2026-12-27
 
 ### Added

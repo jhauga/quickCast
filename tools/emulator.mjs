@@ -1,12 +1,18 @@
 #!/usr/bin/env node
 // Builds and starts the emulated remote: the remote's real program, esp32/src/remote/,
-// built for this computer against the emulated board in esp32/emulator/, and the
-// on-screen remote that drives it and sends its keys to Windows. Needs g++ or clang++,
-// found the way tools/host-tests.mjs finds them. See esp32/emulator/README.md.
+// built for this computer against the emulated board in esp32/emulator/, the on-screen
+// remote that drives it and sends its keys to Windows, and the receiver that presses
+// those keys on a second computer. Needs g++ or clang++, found the way
+// tools/host-tests.mjs finds them. See esp32/emulator/README.md.
 // Usage:
 //   node tools/emulator.mjs                  build if needed, then open the on-screen remote
 //   node tools/emulator.mjs --build          build only, and say where the programs are
 //   node tools/emulator.mjs --script <file>  open the on-screen remote and run a script
+//   node tools/emulator.mjs --laptop <name or address>[:port] --code <six digits>
+//                                            send the keys to quickcast-receiver on that computer
+//   --no-keys, --off and --hidden            go through to the on-screen remote as they are
+//   node tools/emulator.mjs --receiver ...   build if possible, then run quickcast-receiver
+//                                            with the rest of the arguments, in this window
 //   node tools/emulator.mjs --out <dir>      build into another folder
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -20,9 +26,11 @@ export const BUILD_DIR = join(ROOT, ".tmp", "emulator");
 const EXE = process.platform === "win32" ? ".exe" : "";
 export const FIRMWARE_NAME = `quickcast-firmware${EXE}`;
 export const REMOTE_NAME = "quickcast-remote.exe";
+export const RECEIVER_NAME = `quickcast-receiver${EXE}`;
 
 const FIRMWARE_SOURCES = [join(ROOT, "esp32", "src", "remote", "main.cpp"), join(EMULATOR_DIR, "src", "board.cpp")];
 const REMOTE_SOURCES = [join(EMULATOR_DIR, "src", "remote_window.cpp")];
+const RECEIVER_SOURCES = [join(EMULATOR_DIR, "src", "receiver.cpp")];
 const COMMON = ["-std=c++11", "-O1", "-Wall", "-Wextra", "-Werror", "-I", join(EMULATOR_DIR, "include")];
 
 // What each button shows on the on-screen remote. Any other button shows its initials.
@@ -142,8 +150,8 @@ function compile(compiler, args, out, inputs, force) {
   return { ok: result.status === 0 && existsSync(out), built: true, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
 }
 
-// Builds the emulated board, and on Windows the on-screen remote. Returns the paths,
-// or the compiler's messages when a build fails.
+// Builds the emulated board, the receiver, and on Windows the on-screen remote.
+// Returns the paths, or the compiler's messages when a build fails.
 export async function build({ outDir = BUILD_DIR, remote = process.platform === "win32", force = false, compiler = findCompiler() } = {}) {
   if (!compiler) return { ok: false, compiler: null, errors: ["no g++ or clang++ found (set CXX to choose one)"] };
   mkdirSync(outDir, { recursive: true });
@@ -154,6 +162,11 @@ export async function build({ outDir = BUILD_DIR, remote = process.platform === 
   const fw = compile(compiler, [...COMMON, "-I", join(ROOT, "esp32", "include"), ...FIRMWARE_SOURCES, ...platform], firmware, [...FIRMWARE_SOURCES, ...sharedInputs], force);
   if (!fw.ok) errors.push(`quickcast-firmware did not build:\n${fw.output}`);
 
+  const receiver = join(outDir, RECEIVER_NAME);
+  const sockets = process.platform === "win32" ? ["-static", "-lws2_32", "-liphlpapi"] : [];
+  const rx = compile(compiler, [...COMMON, ...RECEIVER_SOURCES, ...sockets], receiver, [...RECEIVER_SOURCES, join(EMULATOR_DIR, "include")], force);
+  if (!rx.ok) errors.push(`quickcast-receiver did not build:\n${rx.output}`);
+
   let remotePath = null;
   if (remote) {
     remotePath = join(outDir, REMOTE_NAME);
@@ -163,16 +176,48 @@ export async function build({ outDir = BUILD_DIR, remote = process.platform === 
     const header = join(genDir, "remote_layout.h");
     const text = layoutHeader(readJson(KEYMAP_PATH), grid, params);
     if (!existsSync(header) || readFileSync(header, "utf8") !== text) writeFileSync(header, text);
-    const args = [...COMMON, "-I", genDir, "-mwindows", ...REMOTE_SOURCES, "-static", "-lgdi32", "-luser32", "-lshell32"];
+    const args = [...COMMON, "-I", genDir, "-mwindows", ...REMOTE_SOURCES, "-static", "-lgdi32", "-luser32", "-lshell32", "-lws2_32"];
     const gui = compile(compiler, args, remotePath, [...REMOTE_SOURCES, header, join(EMULATOR_DIR, "include")], force);
     if (!gui.ok) errors.push(`quickcast-remote did not build:\n${gui.output}`);
   }
-  return { ok: errors.length === 0, compiler, firmware, remote: remotePath, errors };
+  return { ok: errors.length === 0, compiler, firmware, receiver, remote: remotePath, errors };
+}
+
+// Runs the receiver in this window with these arguments, and returns its exit code.
+// With no compiler, a receiver built earlier is run as it is, so a copied program works
+// on a laptop without one.
+export async function runReceiver(args, { outDir = BUILD_DIR } = {}) {
+  const compiler = findCompiler();
+  let receiver = join(outDir, RECEIVER_NAME);
+  if (compiler) {
+    const result = await build({ outDir, compiler, remote: false });
+    if (!result.ok) {
+      console.error(`receiver: ${result.errors.join("\n")}`);
+      return 1;
+    }
+    receiver = result.receiver;
+  } else if (existsSync(receiver)) {
+    console.log(`receiver: no g++ or clang++ found, so ${rel(receiver)} was not rebuilt and runs as it is`);
+  } else {
+    console.error(`receiver: no g++ or clang++ found, and there is no built ${rel(receiver)} to run`);
+    return 1;
+  }
+  const result = spawnSync(receiver, args, { stdio: "inherit", env: compiler ? compilerEnv(compiler) : process.env });
+  return result.status ?? 1;
 }
 
 async function main(argv) {
   const at = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
   const outDir = at("--out") ? resolve(at("--out")) : BUILD_DIR;
+  if (argv.includes("--receiver")) {
+    const rest = [];
+    for (let i = 0; i < argv.length; i += 1) {
+      if (argv[i] === "--receiver") continue;
+      if (argv[i] === "--out") i += 1;
+      else rest.push(argv[i]);
+    }
+    return runReceiver(rest, { outDir });
+  }
   const onlyBuild = argv.includes("--build");
   const result = await build({ outDir, remote: process.platform === "win32", force: argv.includes("--force") });
   if (!result.ok) {
@@ -181,6 +226,7 @@ async function main(argv) {
   }
   console.log(`emulator: built with ${result.compiler}`);
   console.log(`  ${rel(result.firmware)}`);
+  console.log(`  ${rel(result.receiver)}`);
   if (result.remote) console.log(`  ${rel(result.remote)}`);
   if (onlyBuild) return 0;
   if (!result.remote) {
@@ -189,8 +235,16 @@ async function main(argv) {
   }
   const args = [];
   if (at("--script")) args.push("--script", resolve(at("--script")));
+  for (const flag of ["--laptop", "--code"]) if (at(flag)) args.push(flag, at(flag));
+  for (const flag of ["--no-keys", "--off", "--hidden"]) if (argv.includes(flag)) args.push(flag);
+  if (at("--laptop") && !at("--code")) {
+    console.error("emulator: --laptop needs --code with the six-digit link code the receiver shows");
+    return 1;
+  }
   spawn(result.remote, args, { detached: true, stdio: "ignore" }).unref();
-  console.log("emulator: the on-screen remote is open, at the top right of the screen");
+  if (argv.includes("--hidden")) console.log("emulator: the on-screen remote is running without a window");
+  else console.log("emulator: the on-screen remote is open, at the top right of the screen");
+  if (at("--laptop")) console.log(`emulator: its keys go to ${at("--laptop")}, not to this computer`);
   return 0;
 }
 

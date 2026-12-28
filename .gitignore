@@ -5,6 +5,7 @@
 task.bat
 *.code-workspace
 PLAN.md
+.user-tests/
 
 # Dependencies
 node_modules/

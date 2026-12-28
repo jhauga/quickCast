@@ -213,3 +213,42 @@ still be found by name.
   `docs/try-without-the-remote.md` and the website's menu, and add it to the marker
   test in `tests/docs.test.mjs`
   - From: Phase 14: Test with the TV
+- [x] M8 x 1.25 threads modeled in the lid's posts: 0.3 mm over nominal, 2.35 mm of
+  plastic around each, a 45-degree entry, 7 whole turns and a closed end, with three
+  screws in place of five
+  - From: Phase 15: Case with Printed Threads
+- [x] Each screw head in a recess 0.2 mm inside the back, every screw at least 2 mm from
+  the battery and clear of the board, buttons, switch and USB-C opening, the case grown
+  to 76 x 194.2 x 17.3 mm, and each part inside a 220 x 220 mm bed
+  - From: Phase 15: Case with Printed Threads
+- [x] One real M8 screw, with its shop link, price and the stock the page shows, dated,
+  in `hardware/parts-list.md`, `hardware/case/README.md` and
+  `docs/build-the-remote.md`, with the 5 mm hex key, the M2.5 set removed and the
+  totals corrected
+  - From: Phase 15: Case with Printed Threads
+- [x] `hardware/case/quickcast-test-piece.stl`, and fit checks for the thread length,
+  the plastic around the thread and under the head, and the distance to the battery
+  - From: Phase 15: Case with Printed Threads
+- [x] The STL files and preview images rebuilt with Manifold, so they are closed, and
+  `docs/build-the-remote.md` with the test piece printed first
+  - From: Phase 15: Case with Printed Threads
+- [x] Try the ways to run a bookmarklet, in Chrome with a scratch profile and a local
+  test page, with the full 53,699 character filter, and record what worked in
+  `docs/developers.md`
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] The play bookmark, `playBookmark`, opened by Preset 1 and set on the Presets
+  screen, and the new step `savePlayBookmark` for Preset 2, using only an address read
+  at that moment
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] The new step `runBookmarklet`: only `config/bookmarklet.txt`, only on an http or
+  https page, once per page, failing if the badge never appears, with the captions note,
+  and `fullScreen` with a page key and F11 as the fallback
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] This computer: `config/bookmarklet.txt` ignored before it was made, its SHA-256
+  checked, copies kept, Presets 1 and 2 and `playBookmark` set as decision 11 says, and
+  the owner's quickCast closed first so its older copy could not be saved over them
+  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] The examples, schema, `Validate.ahk`, Presets screen and tests for the new
+  steps, and `docs/play-with-a-filter.md`, linked from the README, the website and
+  both guides
+  - From: Phase 17: Play a Bookmark with the Profanity Filter

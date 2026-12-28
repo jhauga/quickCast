@@ -1,6 +1,6 @@
 {
   "name": "quickcast",
-  "version": "1.0.0-alpha.0.9.0",
+  "version": "1.0.0-alpha.0.11.0",
   "private": true,
   "description": "Connect a laptop to a TV with one button on a remote you build yourself.",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "firmware": "pio run -d esp32",
     "emulator": "node tools/emulator.mjs",
     "emulator:build": "node tools/emulator.mjs --build",
+    "receiver": "node tools/emulator.mjs --receiver",
     "site": "node tools/site.mjs --write",
     "check:site": "node tools/site.mjs",
     "check:links": "node tools/check-links.mjs",

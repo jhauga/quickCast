@@ -2,21 +2,25 @@
 
 ## Current
 
-- [x] Download the OrcaSlicer 2.5.4 portable zip into `.tmp/` and stop if its SHA-256
-  does not match
-  - From: Phase 16: Print Files
-- [x] Slice with OrcaSlicer's own Ender-3 V3 SE profiles, with no `post_process`, the
-  threads upright and the posts solid, with 6 walls
-  - From: Phase 16: Print Files
-- [x] `quickcast-test-piece.gcode` and `quickcast-case.gcode` in
-  `hardware/case/print/ender-3-v3-se-pla/`, the tray and lid on one plate, each checked
-  with `check-gcode.py` with limits from the profile and Creality's own firmware source
-  - From: Phase 16: Print Files
-- [x] Record the SHA-256 of the STL files each G-code file was made from, and make
-  `npm run check` fail when they no longer match
-  - From: Phase 16: Print Files
-- [x] A plain-language printing section in `hardware/case/README.md`
-  - From: Phase 16: Print Files
+- [x] `--laptop <name or address>[:port]` and `--code` in `remote_window.cpp`: a worker
+  thread connects, sends the first line, reads and sends keep-alives, and the window
+  tells the board `link 1` and `link 0`, so the connection is the Bluetooth link. No key
+  reaches this computer's Windows in that mode
+  - From: Phase 19: The On-Screen Remote Sends to the Laptop
+- [x] The window's words: where the keys go, the status line naming the laptop, **Link to
+  laptop** and **Keys to laptop**, unchanged without `--laptop`
+  - From: Phase 19: The On-Screen Remote Sends to the Laptop
+- [x] `--hidden`, and `tools/emulator.mjs` passing `--laptop`, `--code`, `--no-keys`,
+  `--off` and `--hidden` through
+  - From: Phase 19: The On-Screen Remote Sends to the Laptop
+- [x] `tests/two-computers.test.mjs`: against a Node stand-in, then end to end with the
+  real receiver on `127.0.0.1`, all 15 buttons, sleep closing the link and the waking
+  key arriving once
+  - From: Phase 19: The On-Screen Remote Sends to the Laptop
+- [x] **Use it from a second computer** in `docs/try-without-the-remote.md`, Part 3 of
+  `docs/test-with-the-tv.md`, and the new options in `esp32/emulator/README.md` and
+  `docs/developers.md`
+  - From: Phase 19: The On-Screen Remote Sends to the Laptop
 
 ## Phase 0: Casting Test
 
@@ -311,46 +315,144 @@ is for the owner. No file was sent to a printer.
 - [ ] Owner: print `quickcast-test-piece.gcode`, then `quickcast-case.gcode`, and
   record the real time and how the parts fit
 
+## Phase 18: The Receiver
+
+The laptop's half of a link between two computers, so the on-screen remote on one
+computer can work quickCast on a second one over the home network, in place of the real
+remote's Bluetooth. `quickcast-receiver` presses the keys the remote's program sends,
+with `SendInput`, through the same hotkeys the real remote will use. It adds a program,
+two headers and their tests, so it is a minor version update, applied on 2026-12-27
+from `1.0.0-alpha.0.9.0` to `1.0.0-alpha.0.10.0`. Five items were queued into
+`## Current` on 2026-12-27. The two-computer test itself is the owner's to run.
+
+- [ ] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run test:host` and
+  `npm run check` pass, the receiver builds with each compiler on this computer, and a
+  run by hand on `127.0.0.1` with `--no-keys` prints the expected lines
+  - Passed 2026-12-27 with PlatformIO's gcc 5.1 and gcc 15.2 on Windows: the 15
+    receiver tests, the host test, and a run by hand with Node as the controller.
+    Binding to `127.0.0.1` asked no firewall question
+  - Not run: the two window tests in `tests/laptop.test.mjs`, because a window may not
+    open on this computer while the owner may be watching the TV
+  - Waiting for CI: the Linux build of the receiver and the host test, in the Linux
+    host-tests job. No Linux compiler was reachable on this computer
+
+## Phase 19: The On-Screen Remote Sends to the Laptop
+
+The controller's half of the two-computer link: the on-screen remote connects to
+`quickcast-receiver` over the home network in place of its pretend Bluetooth, and the
+guides explain how to use it from a second computer. It adds options, a test and a guide
+section, so it is a minor version update, applied on 2026-12-27 from
+`1.0.0-alpha.0.10.0` to `1.0.0-alpha.0.11.0`. Five items were queued into `## Current`
+on 2026-12-27.
+
+- [ ] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run test:host` and
+  `npm run check` pass with both programs built by each compiler on this computer, and
+  the diff of `remote_window.cpp` has no path that can call `SendInput` while `--laptop`
+  is set
+  - Passed 2026-12-27 with gcc 5.1 and gcc 15.2: 6 link tests and 15 receiver tests, all
+    hidden and on `127.0.0.1`. `SendInput` is reached only through `sendToWindows`, which
+    returns at once with `--laptop`, and the held keys are never fed in that mode
+  - Not run: the two window tests in `tests/laptop.test.mjs`, because of the quiet rule.
+    No picture of the window in this mode was made: the script's `screenshot` step writes
+    BMP, and the guides use PNG
+- [ ] Owner: the link between two real computers, with the receiver on the laptop and the
+  on-screen remote on this computer, after the Windows firewall question
+
+## Phase 20: The Owner's Kit
+
+Everything the owner double-clicks for the two-computer test, in `.user-tests/`, which
+Git ignores: a script that fills a kit folder for the laptop from what quickCast loads,
+the laptop's check, start, stop and log scripts, a controller script that remembers the
+laptop's address, a shared link code, and a dry mode for every script that starts a
+program. It changes only ignored files and this file, so it applies no version update.
+Its items are listed here only, with no personal detail.
+
+- [x] The kit maker, which builds the emulator if needed, copies what `Paths` in
+  `laptop/lib/Store.ahk` and the code load, adds the built receiver and the laptop's
+  scripts, and keeps one link code across runs
+- [x] The owner's own files travel apart from the program, in `first-run-config`, and the
+  laptop copies them into its config only where a file is not there yet. `settings.json`
+  is never copied
+- [x] The laptop's check script: AutoHotkey v2, Node.js, every kit file, the filter, the
+  play bookmark, and a running copy of quickCast or the receiver, each with its fix, and
+  a pointer to **Setup check** for what quickCast checks itself
+- [x] The laptop's start, stop and collect-logs scripts, and the controller's start
+  script, which asks for the laptop's name or address once
+- [x] Check: the kit made, its quickCast validated with AutoHotkey's `/Validate`, Node
+  finding `to-explorer` inside the kit in a dry run, the check script run in a scratch
+  copy, every start script run in dry mode, a second kit copied over the scratch copy
+  with a changed `bookmarks.json` surviving, and `git status` showing nothing from
+  `.user-tests/`
+  - Passed 2026-12-27. Not run, because of the quiet rule: starting the kit's quickCast
+    or the receiver for real
+- [ ] Owner: the play bookmark on this computer is still the example address, so the
+  kit's check marks it to fix. Set it on quickCast's Presets screen before making the
+  kit again, or press Preset 2 on the laptop while an episode plays
+
+## Phase 21: Instruction, Source Map and Feedback
+
+The step-by-step instruction for the two-computer test, with an id on every step and
+the exact on-screen words taken from the code, a source map from each step to the files
+and words it depends on with a check that fails when they drift, a feedback form with
+the two open questions for the owner, a script that adds a problem block, and the prompt
+that turns feedback into changes. All of it is in `.user-tests/`, which Git ignores, and
+in `.claude/prompts/`, so it applies no version update. Its items are listed here only.
+
+- [x] `START-HERE.md`, parts A to H and the troubleshooting table, with every message
+  the two presets can show, and the video buttons table from `config/programs.json`,
+  `Actions.ahk` and Netflix's own keyboard shortcuts page
+- [x] `source-map.json` and `check-steps.mjs`, which fails with a list of step ids when a
+  file is gone, a quoted text is no longer in its file or in the instruction, or
+  `package.json` has moved on from the version the instruction names
+- [x] `FEEDBACK.md` with the results table, problem and wish blocks, and the two
+  questions: full screen again after Back, and what next and previous mean.
+  `controller\3-add-feedback.cmd` adds a dated block
+- [x] `.claude/prompts/two-computer-test-feedback.prompt.md`, the prompt that acts on
+  entries with no status, judged against `GOAL.md`
+- [x] Check: `check-steps.mjs` passes, `npm test` with `QUICKCAST_SELF_TEST=0` and
+  `npm run check` pass, and `git grep` finds no streaming address, filter text, TV name
+  or computer name in a tracked file
+  - Passed 2026-12-27
+- [ ] Owner: the two-computer test, from `.user-tests/two-computer-test/START-HERE.md`.
+  Install what `1-check-laptop.cmd` asks for on the laptop, sign in to the streaming
+  service in Chrome, connect to the TV once with `Windows key + K`, answer the firewall
+  question, run parts C to H, then paste the one line from part H
+
 ## Complete
 
-> 71 earlier items in `TODO-archive.md`, newest last.
+> 81 earlier items in `TODO-archive.md`, newest last.
 
-- [x] M8 x 1.25 threads modeled in the lid's posts: 0.3 mm over nominal, 2.35 mm of
-  plastic around each, a 45-degree entry, 7 whole turns and a closed end, with three
-  screws in place of five
-  - From: Phase 15: Case with Printed Threads
-- [x] Each screw head in a recess 0.2 mm inside the back, every screw at least 2 mm from
-  the battery and clear of the board, buttons, switch and USB-C opening, the case grown
-  to 76 x 194.2 x 17.3 mm, and each part inside a 220 x 220 mm bed
-  - From: Phase 15: Case with Printed Threads
-- [x] One real M8 screw, with its shop link, price and the stock the page shows, dated,
-  in `hardware/parts-list.md`, `hardware/case/README.md` and
-  `docs/build-the-remote.md`, with the 5 mm hex key, the M2.5 set removed and the
-  totals corrected
-  - From: Phase 15: Case with Printed Threads
-- [x] `hardware/case/quickcast-test-piece.stl`, and fit checks for the thread length,
-  the plastic around the thread and under the head, and the distance to the battery
-  - From: Phase 15: Case with Printed Threads
-- [x] The STL files and preview images rebuilt with Manifold, so they are closed, and
-  `docs/build-the-remote.md` with the test piece printed first
-  - From: Phase 15: Case with Printed Threads
-- [x] Try the ways to run a bookmarklet, in Chrome with a scratch profile and a local
-  test page, with the full 53,699 character filter, and record what worked in
-  `docs/developers.md`
-  - From: Phase 17: Play a Bookmark with the Profanity Filter
-- [x] The play bookmark, `playBookmark`, opened by Preset 1 and set on the Presets
-  screen, and the new step `savePlayBookmark` for Preset 2, using only an address read
-  at that moment
-  - From: Phase 17: Play a Bookmark with the Profanity Filter
-- [x] The new step `runBookmarklet`: only `config/bookmarklet.txt`, only on an http or
-  https page, once per page, failing if the badge never appears, with the captions note,
-  and `fullScreen` with a page key and F11 as the fallback
-  - From: Phase 17: Play a Bookmark with the Profanity Filter
-- [x] This computer: `config/bookmarklet.txt` ignored before it was made, its SHA-256
-  checked, copies kept, Presets 1 and 2 and `playBookmark` set as decision 11 says, and
-  the owner's quickCast closed first so its older copy could not be saved over them
-  - From: Phase 17: Play a Bookmark with the Profanity Filter
-- [x] The examples, schema, `Validate.ahk`, Presets screen and tests for the new
-  steps, and `docs/play-with-a-filter.md`, linked from the README, the website and
-  both guides
-  - From: Phase 17: Play a Bookmark with the Profanity Filter
+- [x] Download the OrcaSlicer 2.5.4 portable zip into `.tmp/` and stop if its SHA-256
+  does not match
+  - From: Phase 16: Print Files
+- [x] Slice with OrcaSlicer's own Ender-3 V3 SE profiles, with no `post_process`, the
+  threads upright and the posts solid, with 6 walls
+  - From: Phase 16: Print Files
+- [x] `quickcast-test-piece.gcode` and `quickcast-case.gcode` in
+  `hardware/case/print/ender-3-v3-se-pla/`, the tray and lid on one plate, each checked
+  with `check-gcode.py` with limits from the profile and Creality's own firmware source
+  - From: Phase 16: Print Files
+- [x] Record the SHA-256 of the STL files each G-code file was made from, and make
+  `npm run check` fail when they no longer match
+  - From: Phase 16: Print Files
+- [x] A plain-language printing section in `hardware/case/README.md`
+  - From: Phase 16: Print Files
+- [x] `esp32/emulator/include/remote_link.h`: the link's lines, limits and timing, its
+  line reader, the constant-time code check and the private-address test, with
+  `tests/host/remote_link_test.cpp` for every compiler
+  - From: Phase 18: The Receiver
+- [x] `esp32/emulator/include/held_keys.h`: one copy of press, repeat and release-all for
+  the on-screen remote and the receiver, with `SendInput` behind a function a test can
+  replace
+  - From: Phase 18: The Receiver
+- [x] `quickcast-receiver`, `esp32/emulator/src/receiver.cpp`: listens, checks the first
+  line, presses keys, and follows every safety point: private addresses, one controller,
+  known lines only, every key let go on disconnect, on request and after 600 ms of
+  silence
+  - From: Phase 18: The Receiver
+- [x] `tools/emulator.mjs` builds the receiver on every system, `npm run receiver` runs
+  it, and a built copy runs without a compiler
+  - From: Phase 18: The Receiver
+- [x] `tests/receiver.test.mjs` over loopback with `--no-keys`, and the receiver's section
+  in `esp32/emulator/README.md` and `docs/developers.md`
+  - From: Phase 18: The Receiver
