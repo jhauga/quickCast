@@ -43,7 +43,7 @@ Work through them in this order:
 1. [Try the remote in your browser](hardware/wokwi/README.md): press all 15 buttons on a model of the remote, before buying anything.
 2. [Set up the laptop](set-up-the-laptop.md): install quickCast, connect your TV once, and use the laptop closed.
 3. [Try without the remote](try-without-the-remote.md): use every button of the remote in a window on the laptop, before buying parts.
-4. [Play with a filter](play-with-a-filter.md): one button opens the episode you are up to, starts a profanity filter and goes full screen.
+4. [Play with a filter](play-with-a-filter.md): one button opens the episode you are up to, full screen, with a profanity filter in your web browser.
 5. [Test with the TV](test-with-the-tv.md): connect to your TV, play an episode and disconnect with the on-screen remote, and note the results.
 6. [Build the remote](build-the-remote.md): print the case, test the board, solder the buttons and put it together.
 7. [End-to-end checklist](end-to-end-checklist.md): one evening of normal use, to prove it all works.

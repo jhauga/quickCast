@@ -96,7 +96,7 @@ Actions are not in the header. Changing what a button does means editing `keymap
 | `config/apps.json` | No | `schemas/apps.schema.json` | Hand |
 | `config/bookmarks.json` | No | `schemas/bookmarks.schema.json` | Bookmark button, Bookmarks screen |
 | `config/presets.json` | No | `schemas/presets.schema.json` | Presets screen, or by hand |
-| `config/bookmarklet.txt` | No | None: one line starting with `javascript:` | Hand. The filter Preset 1 runs, not copied from `examples/` |
+| `config/bookmarklet.txt` | No | None: one line starting with `javascript:` | Hand. The bookmarklet a `runBookmarklet` step runs, not copied from `examples/` |
 
 The four personal files start as copies of `config/examples/`. `schemas/actions.schema.json` holds the action names that the key map and `programs.json` share.
 
@@ -134,8 +134,9 @@ A preset has a slot from 1 to 3 and up to 20 steps. These are the only steps:
 | `waitForWindow` | `titleContains` or `exe` |
 | `pressKey` | `key`, optional `modifiers` |
 | `fullScreen` | optional `key`, pressed in the page first, such as `f` for a video player. F11 if the window is not full screen after it |
+| `toggleFullScreen` | optional `key`. Leaves full screen if the window in front is full screen, otherwise does what `fullScreen` does |
 | `checkSubtitles`, `connectTv`, `disconnectTv` | none |
-| `runBookmarklet` | none. Runs `config/bookmarklet.txt` on the page in the default browser, once per page |
+| `runBookmarklet` | optional `filterBadge`, `true` or `false`. Runs `config/bookmarklet.txt` on the page in the default browser |
 | `savePlayBookmark` | none. Makes the page in front the bookmark `playBookmark` |
 | `showMessage` | `text`, optional `seconds` |
 
@@ -143,7 +144,13 @@ Every step except `showMessage` takes an optional `timeoutSeconds` from 1 to 120
 
 The bookmark with the id `playBookmark` is the play bookmark: Preset 1 opens it, Preset 2 replaces it with `savePlayBookmark`, and the Presets screen sets it from another bookmark or a typed address (the messages `setPlayBookmarkFrom` and `setPlayBookmarkUrl`).
 
-`runBookmarklet` waits for the page the preset opened, matched by its address without the query, to finish loading: Chrome's **Reload** button or Edge's **Refresh** button shows in place of the one that stops loading. If the filter's badge is already on the page, it does nothing, because the filter it was made for turns itself off when run again. The badge is found by UI Automation, by its title `Profanity filter on` or its fold button, labelled `Open` or `Fold the profanity filter, muted N times`, which stays when the badge is folded. Otherwise it puts the text of `config/bookmarklet.txt` into the address bar with UI Automation's ValuePattern, unchanged, and sends Enter to that window only with `ControlSend`. It fails if the badge does not appear before its time limit, so the filter is never taken to be on when it is not. For 5 seconds after, it watches for the filter's request for captions and shows it as a note. The file must start with `javascript:`, be one line, and hold at most 200,000 characters. Pages still open only through `to-explorer`, which refuses `javascript:` addresses.
+`runBookmarklet` waits for the default browser's window, which takes a few seconds to appear when the browser was closed (`BrowserPage.WaitWindow`), then for the page the preset opened, matched by its address without the query, to finish loading: Chrome's **Reload** button or Edge's **Refresh** button shows in place of the one that stops loading. It puts the text of `config/bookmarklet.txt` into the address bar with UI Automation's ValuePattern, unchanged, and sends Enter to that window only with `ControlSend`. The file must start with `javascript:`, be one line, and hold at most 200,000 characters. Pages still open only through `to-explorer`, which refuses `javascript:` addresses. Without `filterBadge` the step ends once the bookmarklet has been run.
+
+With `"filterBadge": true` the bookmarklet is taken to be a filter that shows a badge once it is on, and that turns itself off when run again. If the badge is already on the page, the step does nothing. The badge is found by UI Automation, by its title `Profanity filter on` or its fold button, labelled `Open` or `Fold the profanity filter, muted N times`, which stays when the badge is folded. The step fails if the badge does not appear before its time limit, so the filter is never taken to be on when it is not. For 5 seconds after, it watches for the filter's request for captions, `Turn captions on (CC) so the filter can read them.`, and shows it as a note.
+
+`openPage`, `openBookmark` and a web `openApp`, like every page opened from the Home screen, go through `Opener.OpenUrl`. Before it hands the address to `to-explorer`, `BrowserPage.CloseSameSite` closes the tab in front of the default browser if that tab shows a page on the same host, so a streaming site never has two tabs. It brings the browser's window to the front, reads the address again, and sends `Ctrl+W` only while that window is the active one, at most 3 times. A tab behind other tabs, or in another window, is left alone, and a dry run closes nothing.
+
+`toggleFullScreen` uses the same test as **Back**, `Video.IsFullScreen`: the window covers a whole screen. If it does, the step sends Escape, then F11 if the window still covers the screen, as `video.exitFullScreenThenBack` does. Otherwise it does what `fullScreen` does. It stops with a reason while quickCast's own screen is in front. The example Preset 3 is this step with the key `f`.
 
 `savePlayBookmark` reads the address with `BrowserPage.ReadNow`, which never falls back to an address read earlier for a page with the same title, as two episodes can have.
 
@@ -180,6 +187,7 @@ The log is `%LOCALAPPDATA%\quickCast\quickcast.log`. The generated `to-explorer`
 - Pages open only if they start with `http://` or `https://`. Programs open only if they are on the app list, and are resolved to a full path first, because `to-explorer` will not launch a bare name such as `notepad.exe`.
 - `to-explorer` always runs with `--json` and `--no-exec`, never through a shell, with `allowExec` off in its config. `TO_EXPLORER_BROWSER`, `TO_EXPLORER_EDITOR` and `TO_EXPLORER_CONFIG` are cleared first, because they would override the config.
 - The only script quickCast puts into a page is `config/bookmarklet.txt`, run by the `runBookmarklet` step through the default browser's address bar, on an `http` or `https` page that is already open. No message from the screen can change its text.
+- quickCast closes a browser tab in one place only, `BrowserPage.CloseSameSite`: the tab in front of the default browser, and only when it shows a page on the same host as the page about to open.
 - A Windows setting changes only after the screen sends back a one-time token from the confirm dialog. The old value is saved to `settings.restore` before the change, so it can be undone.
 - Files are written to a `.tmp.json` file, read back, then moved into place. If another program, such as a virus scanner, holds the file and Windows refuses the move, it is tried again for about a second. A file that fails to load is kept as it is and never overwritten, and the example is used in memory instead.
 - `lib/Json.ahk` is quickCast's own strict JSON reader. The `JSON.ahk` from `thqby/ahk2_lib` that `PLAN.md` names reads `{"a":` and `{"a" 1}` as empty objects without an error, so a damaged file could look empty and be overwritten.
@@ -351,7 +359,20 @@ The owner tried quickCast with the on-screen remote and the TV on 2026-12-27. Tw
 | The quickCast screen was an empty dark blue page | The WebView2 controller is made while the window is hidden, so it starts out not visible, and nothing set it visible. The page loaded and answered messages, but was never drawn | `Screen.Show` sets `IsVisible` after showing the window, and `Screen.Hide` clears it. `--screen-test` checks it, in `npm test` |
 | **Home** opened the Cast panel but never connected by itself | The TV did not report `VideoOutputTechnology` 15, so quickCast took it for a cable and never noted its name. With no TV noted, **Home** can only open the Cast panel | A screen under a `Miracast` device counts as casting, and its name comes from that device. With no TV noted, **Home** uses the TV this laptop cast to last |
 
-Whether **Home** now reconnects the TV without a click, and holding **Home** disconnects it, is for the owner to try.
+**Home** reconnecting the TV without a click, and a hold disconnecting it, were both seen on 2026-12-27 in the [two-computer test](#two-computer-test).
+
+## Two-computer test
+
+The owner ran the two-computer test on 2026-12-27 with quickCast 1.0.0-alpha.0.11.0: the on-screen remote on one computer, and quickCast with `quickcast-receiver` on a laptop by the TV, over the home Wi-Fi, with the lid open and then closed. Every key arrived, **Home** connected the TV in about 6 seconds and a hold disconnected it through the Cast panel, the video buttons the owner tried worked, and Preset 2 saved the play bookmark. With no TV noted yet, quickCast used the TV the laptop had cast to most recently, then noted its name. While casting, the TV reported `VideoOutputTechnology` 5, under a `Miracast` device.
+
+Two faults showed, and both are fixed in 1.0.0-alpha.0.12.0:
+
+| What happened | Why | Fix |
+| --- | --- | --- |
+| Preset 1 stopped with `run the filter: the web browser has no window open`, one second after the key, each time the browser had been closed. The episode then played without the filter | `to-explorer` returns as soon as it has started the browser, before the browser's first window exists, and `Bookmarklet.Run` looked for the window once | `BrowserPage.WaitWindow` waits for the window until the step's time limit |
+| A second Preset 1 opened the play bookmark in a second tab while the first was still open, and Netflix refused to play, with its error M7020 about more than one browser or tab | Every page opened in a new tab, and nothing closed the old one | `Opener.OpenUrl` closes the tab in front first when it is on the same site, with `BrowserPage.CloseSameSite` |
+
+The owner's answers also added the step `toggleFullScreen`, as the example Preset 3, and the `filterBadge` field of `runBookmarklet`. Closing a tab with `Ctrl+W`, and `toggleFullScreen` on a playing episode, could not be tried without a browser window on the owner's screen, so both wait for the owner's next run.
 
 ## Casting test
 
@@ -366,7 +387,9 @@ TODO: record the result here: picture, sound, whether they stayed in step, and w
 
 ## Open questions
 
-TODO: record the `VideoOutputTechnology` value the TV reports while casting, from the line `a wireless display connected, reporting VideoOutputTechnology` in the log, and confirm that HDMI reports 5.
+The TV reported `VideoOutputTechnology` 5 while casting, on 2026-12-27, in the log line `a wireless display connected, reporting VideoOutputTechnology 5, under a Miracast device`.
+
+TODO: record the value an HDMI cable reports. If it is also 5, only the `Miracast` device above the screen tells the two apart.
 
 TODO: confirm that quickCast notes the TV's name after a connection made by hand with `Windows key + K`, and that **Home** then reconnects it without a click.
 

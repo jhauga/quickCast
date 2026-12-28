@@ -133,9 +133,14 @@ Streaming plays in your default web browser, the one the setup check lists. To h
 - Google Chrome: [Advanced Profanity Filter in the Chrome Web Store](https://chromewebstore.google.com/detail/advanced-profanity-filter/piajkpdbaniagacofgklljacgjhefjeh)
 - Microsoft Edge: [Advanced Profanity Filter in Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/lhnbdlbhcokmgpjenkjolnhdnkphnkam)
 
-Open the link in your default browser and choose **Add to Chrome** or **Get**. The filter works from a video's subtitles, so it can miss words the subtitles leave out. It is a help, not a guarantee.
+Open the link in your default browser and choose **Add to Chrome** or **Get**. Then switch on two things, or it will not mute a video:
 
-The other choice is a profanity filter bookmarklet, which Preset 1 starts on the episode it opens. [Play with a filter](play-with-a-filter.md) explains it. Use one or the other, not both.
+1. **Its audio muting.** The extension filters the words on web pages. Muting a video's sound is a separate feature that you turn on in the extension's options. Its own guide, [Audio](https://github.com/FrostCo/AdvancedProfanityFilter/wiki/Audio), shows where.
+2. **The subtitles in the player.** The filter mutes when a word on its list comes up in a video's subtitles, so the subtitles must be on.
+
+Because it works from subtitles, it can miss words the subtitles leave out or spell another way. It is a help, not a guarantee. The extension is made by others, not by quickCast: its home is [Advanced Profanity Filter on GitHub](https://github.com/FrostCo/AdvancedProfanityFilter).
+
+[Play with a filter](play-with-a-filter.md) puts this together with the presets: one button opens the episode you are up to, full screen, with the filter on.
 
 ## Using the laptop closed
 

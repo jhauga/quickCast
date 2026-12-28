@@ -18,10 +18,9 @@
     },
     {
       "slot": 3,
-      "name": "All done",
+      "name": "Full screen on or off",
       "steps": [
-        { "do": "showMessage", "text": "Disconnecting from the TV", "seconds": 3 },
-        { "do": "disconnectTv", "timeoutSeconds": 15 }
+        { "do": "toggleFullScreen", "key": "f" }
       ]
     }
   ]

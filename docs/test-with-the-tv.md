@@ -44,7 +44,7 @@ This part shows what each button does, with no TV involved. Turn the TV off firs
 10. Click **Mouse**. A blue bar at the top of the screen says **Mouse mode: arrows move, OK clicks, Back leaves**, and the quickCast screen shows **Mouse mode** in its top right corner. Hold **Down** for a second, by keeping the mouse button pressed on it. The pointer moves down the screen while you hold it, faster after a moment. Move the pointer back to the on-screen remote and click **Back**. The blue bar goes away.
 
     In mouse mode, **OK** clicks wherever the pointer is. With the on-screen remote, the pointer is on the remote's own **OK** button, so try that with the real remote.
-11. Click **Preset 3**. With the presets quickCast started with, Preset 3 is **All done**: a note says **Disconnecting from the TV**, and about 3 seconds later **No TV is connected**. If you changed your presets, Preset 3 does what you set instead.
+11. Click **Preset 3**. With the presets quickCast started with, Preset 3 is **Full screen on or off**, for the page or program in front. Here the quickCast screen is in front, so a note says **Full screen on or off stopped at step 1, full screen on or off: quickCast's own screen is in front. Open a page or a program first**. That note shows the button arrived. If you changed your presets, Preset 3 does what you set instead.
 12. To finish, highlight **Show desktop** in the **More** row and click **OK**. The quickCast screen closes, and quickCast keeps waiting in the background.
 
 ## Part 2: With the TV
@@ -119,6 +119,6 @@ Fill in a printed copy, or a copy saved outside the `quickCast` folder. It may n
 | The sound comes from the laptop, not the TV | In Windows **Settings**, **System**, **Sound**, choose the TV as the output |
 | The picture on the TV is black | See [If the picture is black](#if-the-picture-is-black) |
 
-To watch with a profanity filter, with Preset 1 opening the episode you are up to, see [Play with a filter](play-with-a-filter.md).
+To watch with a profanity filter, with Preset 1 opening the episode you are up to and Preset 3 turning full screen on or off, see [Play with a filter](play-with-a-filter.md).
 
 Developers: how quickCast finds and connects to the TV is in [Spike results](developers.md#spike-results) in the developer notes.

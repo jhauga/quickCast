@@ -104,7 +104,10 @@ describe("presets on the screen", () => {
     assert.equal(stepText({ do: "pressKey", key: "Tab", modifiers: ["shift"] }), "Press Shift + Tab");
     assert.equal(stepText({ do: "fullScreen", key: "f" }), "Full screen, pressing f");
     assert.equal(stepText({ do: "fullScreen" }), "Full screen");
-    assert.equal(stepText({ do: "runBookmarklet" }), "Run the filter bookmarklet");
+    assert.equal(stepText({ do: "toggleFullScreen", key: "f" }), "Full screen on or off, pressing f");
+    assert.equal(stepText({ do: "toggleFullScreen" }), "Full screen on or off");
+    assert.equal(stepText({ do: "runBookmarklet" }), "Run the bookmarklet");
+    assert.equal(stepText({ do: "runBookmarklet", filterBadge: true }), "Run the filter bookmarklet");
     assert.equal(stepText({ do: "savePlayBookmark" }), "Save the page as the play bookmark");
   });
 });

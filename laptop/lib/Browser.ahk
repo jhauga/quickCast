@@ -57,6 +57,61 @@ class BrowserPage {
         return hwnd
     }
 
+    ; Waits for the default browser's window until the tick count in deadline. A browser
+    ; that was closed takes a few seconds to show its first window. 0 if none appeared.
+    static WaitWindow(deadline) {
+        if Opener.browser.exeName = ""
+            return 0
+        loop {
+            if hwnd := BrowserPage.Window()
+                return hwnd
+            if A_TickCount >= deadline
+                return 0
+            Sleep(250)
+        }
+    }
+
+    ; The site of an http or https address: its host name in lower case, without a port.
+    static Host(url) => RegExMatch(url, "i)^https?://(?:[^/?#@]*@)?([^/?#:]+)", &m) ? StrLower(m[1]) : ""
+
+    static SameSite(a, b) => BrowserPage.Host(a) != "" && BrowserPage.Host(a) == BrowserPage.Host(b)
+
+    ; Closes the tab in front of the default browser while it shows a page on the same site
+    ; as url, so a site never has two tabs: some streaming sites refuse to play in the second.
+    ; Only the tab in front is closed, at most MAX_CLOSE times, and only while the browser's
+    ; window is the active one, so Ctrl+W reaches nothing else. Returns how many it closed.
+    static MAX_CLOSE := 3
+
+    static CloseSameSite(url) {
+        exe := Opener.browser.exeName
+        closed := 0
+        loop BrowserPage.MAX_CLOSE {
+            if exe = "" || !(hwnd := WinExist("ahk_exe " exe))
+                break
+            if !BrowserPage.SameSite(BrowserPage.ReadNow(hwnd).url, url)
+                break
+            try WinActivate(hwnd)
+            if !WinWaitActive("ahk_id " hwnd, , 2)
+                break
+            ; Read again now that the window is in front: a covered window can report an older page.
+            Sleep(150)
+            page := BrowserPage.ReadNow(hwnd)
+            if !BrowserPage.SameSite(page.url, url)
+                break
+            SendInput("^w")
+            closed += 1
+            gone := A_TickCount + 3000
+            while A_TickCount < gone {
+                Sleep(150)
+                if !WinExist("ahk_id " hwnd) || BrowserPage.ReadNow(hwnd).url != page.url
+                    break
+            }
+        }
+        if closed
+            Log.Write("closed " closed " tab" (closed = 1 ? "" : "s") " on the same site before opening the page")
+        return closed
+    }
+
     ; Edge titles end with the profile name, then the browser name.
     static CleanTitle(title) {
         if RegExMatch(title, "^(.*?)\s+-\s+(?:[^-]+?\s+-\s+)?Microsoft\W*Edge$", &m)
@@ -181,8 +236,9 @@ class Library {
 ; putting its text in the address bar with UI Automation and pressing Enter in that
 ; window only. A bookmarklet runs on the page that is open, so this cannot open a
 ; javascript: address in a new page, and to-explorer still refuses those.
-; The filter this was made for turns itself off when run a second time, so it runs only
-; if its badge is not on the page yet, and the step fails if the badge never appears.
+; With filterBadge, the bookmarklet is a filter that shows the badge below once it is on.
+; Such a filter turns itself off when run a second time, so it runs only if its badge is
+; not on the page yet, and the step fails if the badge never appears.
 class Bookmarklet {
     static MAX := 200000
     static BADGE := "Profanity filter on"
@@ -237,18 +293,23 @@ class Bookmarklet {
     static PageKey(url) => RegExReplace(url, "[?#].*$")
 
     ; Returns {ok, why}. With expectUrl, the page just opened, it waits for that page, so
-    ; an earlier page that already has the badge is not taken for it.
-    static Run(timeoutMs, expectUrl := "") {
+    ; an earlier page that already has the badge is not taken for it. With filterBadge it
+    ; also waits for the filter's badge, and leaves a page that already has it alone.
+    static Run(timeoutMs, expectUrl := "", filterBadge := false) {
         loaded := Bookmarklet.Load()
         if !loaded.ok
             return { ok: false, why: loaded.why }
-        if !(hwnd := BrowserPage.Window())
-            return { ok: false, why: "the web browser has no window open" }
         deadline := A_TickCount + timeoutMs
+        ; The browser may still be starting: the page was opened a moment ago.
+        if !(hwnd := BrowserPage.WaitWindow(deadline))
+            return { ok: false, why: "the web browser has no window open" }
 
         ; Wait for an http or https page that has finished loading.
         want := expectUrl != "" ? Bookmarklet.PageKey(expectUrl) : ""
         loop {
+            ; A window that closed, such as the last tab of an earlier page, is looked for again.
+            if !WinExist("ahk_id " hwnd) && !(hwnd := BrowserPage.WaitWindow(deadline))
+                return { ok: false, why: "the web browser has no window open" }
             page := BrowserPage.ReadNow(hwnd)
             if page.url != "" && (want = "" || InStr(page.url, want) = 1) && Bookmarklet.Loaded(hwnd)
                 break
@@ -257,7 +318,7 @@ class Bookmarklet {
             Sleep(500)
         }
         root := UIA.ElementFromHandle(hwnd)
-        if Bookmarklet.BadgeOn(root) {
+        if filterBadge && Bookmarklet.BadgeOn(root) {
             Log.Write("bookmarklet: its badge is already on the page, so it was not run again")
             return { ok: true, why: "" }
         }
@@ -269,6 +330,8 @@ class Bookmarklet {
             return { ok: false, why: "the browser's address bar could not be used: " e.Message }
         }
         Log.Write("bookmarklet: run on the page")
+        if !filterBadge
+            return { ok: true, why: "" }
         loop {
             Sleep(250)
             if Bookmarklet.BadgeOn(root)

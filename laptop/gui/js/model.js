@@ -78,7 +78,10 @@ export const STEP_TYPES = [
   { do: "waitForWindow", label: "Wait for a window", needs: "title" },
   { do: "fullScreen", label: "Full screen" },
   { do: "fullScreen", label: "Full screen, pressing a key first", needs: "key" },
-  { do: "runBookmarklet", label: "Run the filter bookmarklet" },
+  { do: "toggleFullScreen", label: "Full screen on or off" },
+  { do: "toggleFullScreen", label: "Full screen on or off, pressing a key first", needs: "key" },
+  { do: "runBookmarklet", label: "Run the bookmarklet" },
+  { do: "runBookmarklet", label: "Run the filter bookmarklet, and wait for its badge", fields: { filterBadge: true } },
   { do: "savePlayBookmark", label: "Save the page as the play bookmark" },
   { do: "checkSubtitles", label: "Check subtitles" },
   { do: "pressKey", label: "Press a key", needs: "key" },
@@ -107,8 +110,10 @@ export function stepText(step, { apps = [], bookmarks = [] } = {}) {
       return `Wait for ${step.titleContains ?? step.exe}`;
     case "fullScreen":
       return step.key ? `Full screen, pressing ${step.key}` : "Full screen";
+    case "toggleFullScreen":
+      return step.key ? `Full screen on or off, pressing ${step.key}` : "Full screen on or off";
     case "runBookmarklet":
-      return "Run the filter bookmarklet";
+      return step.filterBadge ? "Run the filter bookmarklet" : "Run the bookmarklet";
     case "savePlayBookmark":
       return "Save the page as the play bookmark";
     case "checkSubtitles":

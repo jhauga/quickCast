@@ -43,7 +43,7 @@ Work through these in order:
 1. **Try the remote in your browser.** [hardware/wokwi/README.md](hardware/wokwi/README.md) runs a model of the remote on Wokwi (a free website that runs a pretend circuit board), so you can press all 15 buttons before buying anything.
 2. **Set up the laptop.** [docs/set-up-the-laptop.md](docs/set-up-the-laptop.md) installs quickCast and connects your TV once. Test mode lets the laptop's keys stand in for the remote.
 3. **Try every button on the laptop.** [docs/try-without-the-remote.md](docs/try-without-the-remote.md) runs the remote's own program on your laptop, with its 15 buttons in a window, so you can use quickCast as if the remote were in your hand.
-4. **Watch with a filter.** [docs/play-with-a-filter.md](docs/play-with-a-filter.md) sets Preset 1 to open the episode you are up to, start a profanity filter and go full screen, and Preset 2 to remember the episode playing.
+4. **Watch with a filter.** [docs/play-with-a-filter.md](docs/play-with-a-filter.md) adds a profanity filter to your web browser, and sets Preset 1 to open the episode you are up to full screen, Preset 2 to remember the episode playing, and Preset 3 to turn full screen on or off.
 5. **Test with your TV.** [docs/test-with-the-tv.md](docs/test-with-the-tv.md) tries quickCast on your TV with the on-screen remote: connecting, an episode full screen, disconnecting and the lid closed, with a short table for the results.
 6. **Build the remote.** [docs/build-the-remote.md](docs/build-the-remote.md) prints the case, tests the board, and solders and fits the parts. The wiring is in [hardware/wiring.md](hardware/wiring.md), battery safety in [hardware/power.md](hardware/power.md), and the case files in [hardware/case/](hardware/case/README.md). To try every button before anything goes into the case, [hardware/breadboard.md](hardware/breadboard.md) sets the buttons out on two breadboards. It uses a second board, which keeps the pin strips it needs and stays on the breadboards, so the board inside the remote stays thin enough for the case.
 7. **Check it all works.** [docs/end-to-end-checklist.md](docs/end-to-end-checklist.md) walks through one evening of normal use.
@@ -63,7 +63,7 @@ The same guides are on the quickCast website, <https://jhauga.github.io/quickCas
 | [docs/set-up-the-laptop.md](docs/set-up-the-laptop.md) | Installing quickCast, connecting your TV once, and using the laptop closed |
 | [docs/try-without-the-remote.md](docs/try-without-the-remote.md) | Trying every button with the remote's own program, on the laptop, before buying parts |
 | [docs/test-with-the-tv.md](docs/test-with-the-tv.md) | Testing quickCast on your TV with the on-screen remote, before the real remote exists |
-| [docs/play-with-a-filter.md](docs/play-with-a-filter.md) | Playing the next episode of a show with one button, with a profanity filter bookmarklet |
+| [docs/play-with-a-filter.md](docs/play-with-a-filter.md) | Playing the next episode of a show with one button, with a profanity filter, and running a bookmarklet from a preset |
 | [docs/build-the-remote.md](docs/build-the-remote.md) | Printing the case, testing the board, soldering and putting the remote together |
 | [docs/end-to-end-checklist.md](docs/end-to-end-checklist.md) | One evening of normal use, to prove it all works |
 | [docs/key-map-cheat-sheet.md](docs/key-map-cheat-sheet.md) | What every button does, on one printable page |

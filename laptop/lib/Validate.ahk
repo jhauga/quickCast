@@ -8,7 +8,7 @@ class Validate {
         . "media.volumeDown,browser.back,browser.nextTab,video.exitFullScreenThenBack,none"
     static KEY_PATTERN := "^([a-z0-9]|Space|Enter|Escape|Tab|Backspace|Up|Down|Left|Right|Home|End|PgUp|PgDn|F([1-9]|1[0-2])|Media_Play_Pause|Volume_Up|Volume_Down|Volume_Mute)$"
     static REMOTE_KEYS := "F13,F14,F15,F16,F17,F18,F19,F20,F21,F22,F23,F24,Media_Play_Pause,Volume_Up,Volume_Down,Volume_Mute"
-    static STEPS := "openPage,openBookmark,openApp,waitForWindow,pressKey,fullScreen,checkSubtitles,showMessage,connectTv,disconnectTv,runBookmarklet,savePlayBookmark"
+    static STEPS := "openPage,openBookmark,openApp,waitForWindow,pressKey,fullScreen,toggleFullScreen,checkSubtitles,showMessage,connectTv,disconnectTv,runBookmarklet,savePlayBookmark"
 
     static IsId(value) => !IsObject(value) && RegExMatch(value, "^[a-z][A-Za-z0-9]*$")
     static IsHttpUrl(value) => !IsObject(value) && RegExMatch(value, "^https?://\S+$") && StrLen(value) <= 2048
@@ -224,8 +224,8 @@ class Validate {
         allowed := Map(
             "openPage", "url", "openBookmark", "bookmark", "openApp", "app",
             "waitForWindow", "titleContains,exe", "pressKey", "key,modifiers",
-            "fullScreen", "key", "checkSubtitles", "", "connectTv", "", "disconnectTv", "",
-            "showMessage", "text,seconds", "runBookmarklet", "", "savePlayBookmark", "")
+            "fullScreen", "key", "toggleFullScreen", "key", "checkSubtitles", "", "connectTv", "", "disconnectTv", "",
+            "showMessage", "text,seconds", "runBookmarklet", "filterBadge", "savePlayBookmark", "")
         kind := step["do"]
         for key, value in step {
             if key = "do"
@@ -254,9 +254,12 @@ class Validate {
                     return "key not allowed"
                 if step.Has("modifiers") && !Validate.IsModifiers(step["modifiers"])
                     return "modifiers not allowed"
-            case "fullScreen":
+            case "fullScreen", "toggleFullScreen":
                 if step.Has("key") && !Validate.IsKeyName(step["key"])
                     return "key not allowed"
+            case "runBookmarklet":
+                if step.Has("filterBadge") && !(step["filterBadge"] == Json.True || step["filterBadge"] == Json.False)
+                    return "filterBadge must be true or false"
             case "showMessage":
                 if !step.Has("text") || !Validate.IsText(step["text"])
                     return "message text missing or too long"

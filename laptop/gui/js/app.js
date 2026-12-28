@@ -474,7 +474,7 @@ export class App {
   stepPickerView(entry) {
     const { slot } = entry;
     const items = STEP_TYPES.map((type) => ({
-      key: `type-${type.do}${type.needs ? `-${type.needs}` : ""}`,
+      key: `type-${type.do}${type.needs ? `-${type.needs}` : ""}${type.fields ? `-${Object.keys(type.fields).join("-")}` : ""}`,
       label: type.label,
       onSelect: () => this.chooseStep(slot, type),
     }));
@@ -482,7 +482,7 @@ export class App {
   }
 
   chooseStep(slot, type) {
-    const add = (fields) => this.addStep(slot, { do: type.do, ...fields });
+    const add = (fields) => this.addStep(slot, { do: type.do, ...type.fields, ...fields });
     switch (type.needs) {
       case "app":
         return this.push({ id: "pick", title: "Which app?", options: this.state.apps.map((a) => [a.name, () => add({ app: a.id })]), empty: "No apps on your list" });

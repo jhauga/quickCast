@@ -122,10 +122,26 @@ class Video {
             SendInput("!{Left}")
             return
         }
+        Video.LeaveFullScreen(hwnd)
+    }
+
+    ; Escape leaves a video player's own full screen. If the window is still full screen
+    ; after it, F11 is pressed.
+    static LeaveFullScreen(hwnd) {
         SendInput("{Escape}")
         Sleep(400)
         if Video.IsFullScreen(hwnd)
             SendInput("{F11}")
+    }
+
+    ; Full screen on or off, for the window in front: leaves full screen if the window is
+    ; full screen, and enters it otherwise, as EnterFullScreen does.
+    static ToggleFullScreen(timeoutMs, key := "") {
+        hwnd := WinExist("A")
+        if !Video.IsFullScreen(hwnd)
+            return Video.EnterFullScreen(timeoutMs, key)
+        Video.LeaveFullScreen(hwnd)
+        return Video.WaitFullScreen(hwnd, Max(timeoutMs - 400, 1000), false)
     }
 
     ; With a key, such as f for a video player, the page gets the keyboard and the key goes
@@ -147,11 +163,12 @@ class Video {
         return Video.WaitFullScreen(hwnd, Max(deadline - A_TickCount, 1000))
     }
 
-    static WaitFullScreen(hwnd, timeoutMs) {
+    ; Waits until the window is full screen, or, with want false, until it no longer is.
+    static WaitFullScreen(hwnd, timeoutMs, want := true) {
         deadline := A_TickCount + timeoutMs
         while A_TickCount < deadline {
             Sleep(200)
-            if Video.IsFullScreen(hwnd)
+            if (Video.IsFullScreen(hwnd) ? 1 : 0) = (want ? 1 : 0)
                 return true
         }
         return false

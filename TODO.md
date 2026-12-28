@@ -54,6 +54,8 @@ TV connected. `tools/spikes/README.md` has the steps.
   - Checked 2026-12-27 with the TV on but not connected: quickCast's own code finds
     the TV's item in the real Cast panel list by a name with a quote mark, and the
     item can be chosen without a mouse
+  - Seen 2026-12-27 in the two-computer test: **Home** connected the TV in about 6
+    seconds without a click, three times, the first time with no TV noted yet
   - Waiting for the owner: press **Home** with the TV on and not connected, and see it
     connect without a click
 - [ ] Spike: tell apart no TV, HDMI and casting from Windows display information, and
@@ -67,6 +69,8 @@ TV connected. `tools/spikes/README.md` has the steps.
 - [ ] Spike: disconnect from a wireless display without a mouse. Record the result in
   `docs/developers.md`
   - Done 2026-12-27: PC screen only disconnected the TV
+  - Seen 2026-12-27 in the two-computer test: holding **Home** disconnected the TV three
+    times, logged as `disconnect by Cast panel: done`
   - Waiting for the owner: run `tools/spikes/cast-panel.ahk` with
     `QUICKCAST_DISCONNECT=1` while casting, to try the Cast panel's Disconnect button
 
@@ -413,10 +417,43 @@ in `.claude/prompts/`, so it applies no version update. Its items are listed her
   `npm run check` pass, and `git grep` finds no streaming address, filter text, TV name
   or computer name in a tracked file
   - Passed 2026-12-27
-- [ ] Owner: the two-computer test, from `.user-tests/two-computer-test/START-HERE.md`.
+- [x] Owner: the two-computer test, from `.user-tests/two-computer-test/START-HERE.md`.
   Install what `1-check-laptop.cmd` asks for on the laptop, sign in to the streaming
   service in Chrome, connect to the TV once with `Windows key + K`, answer the firewall
   question, run parts C to H, then paste the one line from part H
+  - Done by the owner 2026-12-27. The feedback is worked in Phase 22
+
+## Phase 22: Two-Computer Test Feedback
+
+The changes from the owner's feedback on the two-computer test of 2026-12-27, worked with
+`.claude/prompts/two-computer-test-feedback.prompt.md` and judged against the goal in
+`.user-tests/two-computer-test/GOAL.md`. The entries and their statuses are in
+`FEEDBACK.md` there, which Git ignores. It fixes one fault, changes how pages open, and
+adds a preset step and a field, so it is a minor version update, applied on 2026-12-28
+from `1.0.0-alpha.0.11.0` to `1.0.0-alpha.0.12.0`. Its items are listed here only.
+
+- [x] Fault: the bookmarklet step gave up at once when the browser was still starting.
+  `BrowserPage.WaitWindow` waits for the window until the step's time limit
+- [x] Fault: a second Preset 1 left two tabs on one site, and the streaming site refused
+  to play. `Opener.OpenUrl` closes the tab in front first when it is on the same site
+- [x] The owner's answer on full screen: the step `toggleFullScreen`, as example
+  Preset 3, **Full screen on or off**
+- [x] `filterBadge` on `runBookmarklet`, so the step runs any bookmarklet without it and
+  keeps the filter's badge check with it
+- [x] The guides: the Advanced Profanity Filter extension as the profanity filter, a
+  bookmarklet as an optional step of Preset 1, ideas for other presets, and the run's
+  results in `docs/developers.md`
+- [x] Check: the AutoHotkey tests, `npm test` with `QUICKCAST_SELF_TEST=0`,
+  `npm run check` and `check-steps.mjs` pass
+  - Passed 2026-12-28: 153 AutoHotkey checks, 175 tests with 2 skipped, 9 checks
+  - Not run: the two window tests in `tests/laptop.test.mjs`, and anything with a
+    browser window, a key press or the TV, because of the quiet rule. Closing a tab with
+    `Ctrl+W` and `toggleFullScreen` on a playing episode are reasoned from the code
+- [ ] Owner: copy the new kit to the laptop, run its `1-check-laptop.cmd`, which swaps
+  the laptop's presets for the new ones, and try steps E2, E3 with the new Preset 3, and
+  E6 again. `START-HERE.md` lists the steps under **If you ran this test before**
+- [ ] Owner: answer the new question in `FEEDBACK.md` on more preset buttons. The board
+  has 2 spare pins, so 6 more buttons is a new design for the remote
 
 ## Complete
 

@@ -2,6 +2,28 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.12.0] - 2026-12-28
+
+From the owner's two-computer test of 2026-12-27.
+
+### Added
+
+- The preset step `toggleFullScreen`, **Full screen on or off** on the Presets screen: it leaves full screen if the window in front is full screen, with Escape and then F11 as **Back** does, and otherwise does what `fullScreen` does, with the same optional `key`. It stops with a reason while quickCast's own screen is in front.
+- `filterBadge` on the step `runBookmarklet`, **Run the filter bookmarklet, and wait for its badge** on the Presets screen. With it the step does what it did before: it waits for the badge `Profanity filter on`, leaves a page that already shows it alone, and passes on the filter's request for captions.
+- **Ideas for other presets**, **Run a bookmarklet with Preset 1** and **A filter as a bookmarklet** in `docs/play-with-a-filter.md`, and a **Two-computer test** section with the run's results in `docs/developers.md`.
+
+### Changed
+
+- Opening a page first closes the tab in front of the default browser when that tab is on the same site, so a streaming site never has two tabs. It applies to pages opened by a preset and from the Home screen. Only the tab in front is closed, with `Ctrl+W` and only while the browser's window is the active one, and at most 3 times.
+- `runBookmarklet` without `filterBadge` runs any bookmarklet and ends once it has run, so it no longer needs a filter's badge. The step is **Run the bookmarklet** on the Presets screen, and its failure note says `run the bookmarklet`.
+- Example Preset 3 is **Full screen on or off**, the step `toggleFullScreen` with the key `f`, in place of **All done**. Holding **Home** still disconnects the TV.
+- `docs/play-with-a-filter.md` and **The profanity filter** in `docs/set-up-the-laptop.md`: the profanity filter is the Advanced Profanity Filter extension, with its audio muting and the player's subtitles switched on, and a bookmarklet is an optional step of Preset 1. Step 11 of Part 1 in `docs/test-with-the-tv.md` describes the new Preset 3.
+- The example `config/examples/bookmarklet.txt` no longer calls itself a filter.
+
+### Fixed
+
+- Preset 1 stopped with `the web browser has no window open` one second after the key whenever the browser had been closed, and the episode played without the filter. The bookmarklet step now waits for the browser's window until its time limit.
+
 ## [1.0.0-alpha.0.11.0] - 2026-12-27
 
 ### Added

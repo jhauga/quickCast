@@ -33,6 +33,9 @@ class Opener {
     static OpenUrl(url, timeoutSeconds := 20) {
         if !Validate.IsHttpUrl(url)
             return { ok: false, why: "only http and https addresses can open" }
+        ; A tab in front on the same site is closed first, so the site has one tab, not two.
+        if !Opener.dryRun
+            BrowserPage.CloseSameSite(url)
         return Opener.Run(["--chrome", url], timeoutSeconds)
     }
 

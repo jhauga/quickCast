@@ -369,6 +369,75 @@ Opener.browser := savedBrowser
 Check("the screen may set the play bookmark to an https address", Bridge.Check(Map("type", "setPlayBookmarkUrl", "url", "https://www.example.com/watch/1")) = "")
 Check("the screen may not set the play bookmark to a javascript: address", Bridge.Check(Map("type", "setPlayBookmarkUrl", "url", "javascript:alert(1)")) != "")
 Check("the screen may copy another bookmark into the play bookmark", Bridge.Check(Map("type", "setPlayBookmarkFrom", "id", "other")) = "")
+
+; ---- Waiting for the browser, one tab per site, and full screen on or off ----
+; No window is opened and no key is pressed here: the parts that would are replaced.
+savedBrowser := Opener.browser
+Opener.browser := { progId: "", exe: "", exeName: "example-browser.exe" }
+started := A_TickCount
+result := Bookmarklet.Run(700, "https://www.example.com/watch/12345")
+Check("the bookmarklet step waits for the browser's window before it gives up", !result.ok
+    && InStr(result.why, "no window open") && A_TickCount - started >= 600, result.why " after " (A_TickCount - started) " ms")
+savedWindow := BrowserPage.GetOwnPropDesc("Window")
+looks := []
+BrowserPage.DefineProp("Window", { call: (*) => (looks.Push(1), looks.Length > 2 ? 4242 : 0) })
+Check("a browser window that appears a moment later is found", BrowserPage.WaitWindow(A_TickCount + 5000) = 4242 && looks.Length = 3)
+BrowserPage.DefineProp("Window", savedWindow)
+Opener.browser := { progId: "", exe: "", exeName: "" }
+started := A_TickCount
+Check("with no default browser known there is nothing to wait for", BrowserPage.WaitWindow(A_TickCount + 5000) = 0 && A_TickCount - started < 1000)
+Opener.browser := savedBrowser
+
+Check("a site is an address's host name", BrowserPage.Host("https://WWW.Example.com:8443/watch/1?a=b#c") == "www.example.com"
+    && BrowserPage.Host("http://video.example.com") == "video.example.com" && BrowserPage.Host("javascript:alert(1)") = ""
+    && BrowserPage.Host("") = "")
+Check("two pages on one site are the same site", BrowserPage.SameSite("https://www.example.com/watch/12345?trackId=1", "https://www.example.com/watch/12346"))
+Check("another site, or no address, is not the same site", !BrowserPage.SameSite("https://video.example.com/a", "https://www.example.com/a")
+    && !BrowserPage.SameSite("", "https://www.example.com/a") && !BrowserPage.SameSite("", ""))
+savedClose := BrowserPage.GetOwnPropDesc("CloseSameSite")
+closes := []
+BrowserPage.DefineProp("CloseSameSite", { call: (cls, url) => (closes.Push(url), 0) })
+savedNode := Setup.nodePath, Setup.nodePath := ""
+Opener.OpenUrl("https://www.example.com/watch/12345")
+Check("opening a page first closes a tab in front on the same site", closes.Length = 1 && closes[1] == "https://www.example.com/watch/12345")
+Opener.dryRun := true
+Opener.OpenUrl("https://www.example.com/watch/12345")
+Opener.dryRun := false
+Check("a dry run closes nothing", closes.Length = 1)
+Opener.OpenUrl("javascript:alert(1)")
+Check("an address that cannot open closes nothing", closes.Length = 1)
+Setup.nodePath := savedNode
+BrowserPage.DefineProp("CloseSameSite", savedClose)
+
+Check("toggleFullScreen is an allowed step, with or without a key", Validate.StepProblem(Map("do", "toggleFullScreen", "key", "f")) = ""
+    && Validate.StepProblem(Map("do", "toggleFullScreen", "timeoutSeconds", 5)) = "")
+Check("toggleFullScreen cannot press the Windows key", Validate.StepProblem(Map("do", "toggleFullScreen", "key", "LWin")) != "")
+Check("runBookmarklet can ask for the filter's badge", Validate.StepProblem(Map("do", "runBookmarklet", "filterBadge", Json.True)) = ""
+    && Validate.StepProblem(Map("do", "runBookmarklet", "filterBadge", Json.False)) = "")
+Check("filterBadge must be true or false", Validate.StepProblem(Map("do", "runBookmarklet", "filterBadge", "yes")) != "")
+Check("a step is named by what it does", Presets.Label(Map("do", "runBookmarklet")) == "run the bookmarklet"
+    && Presets.Label(Map("do", "runBookmarklet", "filterBadge", Json.True)) == "run the filter"
+    && Presets.Label(Map("do", "toggleFullScreen")) == "full screen on or off")
+example := Store.Load(Paths.examples "\presets.json").data["presets"]
+Check("example Preset 3 turns full screen on or off", example[3]["slot"] = 3 && example[3]["steps"].Length = 1
+    && example[3]["steps"][1]["do"] == "toggleFullScreen" && example[3]["steps"][1]["key"] == "f")
+
+savedVideo := Map()
+for name in ["IsFullScreen", "EnterFullScreen", "LeaveFullScreen", "WaitFullScreen"]
+    savedVideo[name] := Video.GetOwnPropDesc(name)
+did := []
+isFull := [false]
+Video.DefineProp("IsFullScreen", { call: (*) => isFull[1] })
+Video.DefineProp("EnterFullScreen", { call: (cls, ms, key := "") => (did.Push("enter " key), true) })
+Video.DefineProp("LeaveFullScreen", { call: (cls, hwnd) => did.Push("leave") })
+Video.DefineProp("WaitFullScreen", { call: (cls, hwnd, ms, want := true) => (did.Push("wait " (want ? "on" : "off")), true) })
+Check("full screen on or off enters full screen from a normal window", Video.ToggleFullScreen(5000, "f")
+    && did.Length = 1 && did[1] == "enter f", did.Length ? did[1] : "nothing")
+did.Length := 0, isFull[1] := true
+Check("full screen on or off leaves full screen", Video.ToggleFullScreen(5000, "f")
+    && did.Length = 2 && did[1] == "leave" && did[2] == "wait off", did.Length ? did[1] : "nothing")
+for name, desc in savedVideo
+    Video.DefineProp(name, desc)
 Paths.config := Paths.root "\config"
 
 ; ---- Start with Windows ----

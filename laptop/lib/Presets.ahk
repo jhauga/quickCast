@@ -6,7 +6,7 @@ class Presets {
     static cancel := false
     static opened := ""   ; the page this run opened, which a later runBookmarklet waits for
     static DEFAULT_SECONDS := Map("openPage", 20, "openBookmark", 20, "openApp", 20,
-        "waitForWindow", 20, "pressKey", 5, "fullScreen", 5, "checkSubtitles", 10,
+        "waitForWindow", 20, "pressKey", 5, "fullScreen", 5, "toggleFullScreen", 5, "checkSubtitles", 10,
         "connectTv", 45, "disconnectTv", 15, "runBookmarklet", 45, "savePlayBookmark", 10)
 
     static Run(slot) {
@@ -63,15 +63,19 @@ class Presets {
             case "waitForWindow": return "wait for a window"
             case "pressKey": return "press a key"
             case "fullScreen": return "full screen"
+            case "toggleFullScreen": return "full screen on or off"
             case "checkSubtitles": return "check subtitles"
             case "showMessage": return "show a message"
             case "connectTv": return "connect the TV"
             case "disconnectTv": return "disconnect the TV"
-            case "runBookmarklet": return "run the filter"
+            case "runBookmarklet": return Presets.FilterBadge(step) ? "run the filter" : "run the bookmarklet"
             case "savePlayBookmark": return "save the play bookmark"
         }
         return step["do"]
     }
+
+    ; Whether a runBookmarklet step is for a filter that shows its badge once it is on.
+    static FilterBadge(step) => step.Has("filterBadge") && Json.IsTrue(step["filterBadge"])
 
     ; Returns {ok, why}. Only the steps listed in PLAN.md section 6.4 exist.
     static Step(step) {
@@ -102,6 +106,11 @@ class Presets {
             case "fullScreen":
                 ok := Video.EnterFullScreen(seconds * 1000, step.Has("key") ? step["key"] : "")
                 return { ok: ok, why: ok ? "" : "the window did not go full screen" }
+            case "toggleFullScreen":
+                if Screen.IsActive()
+                    return { ok: false, why: "quickCast's own screen is in front. Open a page or a program first" }
+                ok := Video.ToggleFullScreen(seconds * 1000, step.Has("key") ? step["key"] : "")
+                return { ok: ok, why: ok ? "" : "the window did not change between full screen and a normal window" }
             case "checkSubtitles":
                 ; TODO: detect Netflix subtitles once the Phase 2 spike is confirmed on a real episode.
                 Note("Check that subtitles are on: the speech bubble in the player", seconds * 1000)
@@ -118,7 +127,7 @@ class Presets {
                 ok := Tv.Disconnect(seconds * 1000)
                 return { ok: ok, why: ok ? "" : "the TV is still connected" }
             case "runBookmarklet":
-                return Bookmarklet.Run(seconds * 1000, Presets.opened)
+                return Bookmarklet.Run(seconds * 1000, Presets.opened, Presets.FilterBadge(step))
             case "savePlayBookmark":
                 return Presets.SavePlayBookmark()
         }
