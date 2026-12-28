@@ -63,7 +63,7 @@ constexpr uint32_t kLoopMs = 250;  // the longest the loop waits before looking 
 struct Client {
   Socket sock = kNoSocket;
   std::string from;  // "192.168.1.30:51234"
-  link::LineReader reader;
+  remote_link::LineReader reader;
   uint32_t connectedAt = 0;
   uint32_t lastHeard = 0;
   uint32_t lastSent = 0;
@@ -71,7 +71,7 @@ struct Client {
 
 struct Receiver {
   // Options.
-  uint16_t port = link::kDefaultPort;
+  uint16_t port = remote_link::kDefaultPort;
   std::string bind = "0.0.0.0";
   std::string code;
   bool pressKeys = true;
@@ -138,15 +138,15 @@ bool sendAll(Socket s, const char *data, int size) {
 }
 
 bool sendWord(Client &c, const char *word) {
-  char line[link::kMaxLine + 2];
-  const int n = link::writeWord(line, sizeof line, word);
+  char line[remote_link::kMaxLine + 2];
+  const int n = remote_link::writeWord(line, sizeof line, word);
   c.lastSent = nowMs();
   return sendAll(c.sock, line, n);
 }
 
 bool sendWithReason(Client &c, const char *word, const char *reason) {
-  char line[link::kMaxLine + 2];
-  const int n = link::writeWithReason(line, sizeof line, word, reason);
+  char line[remote_link::kMaxLine + 2];
+  const int n = remote_link::writeWithReason(line, sizeof line, word, reason);
   c.lastSent = nowMs();
   return sendAll(c.sock, line, n);
 }
@@ -219,28 +219,28 @@ void accept() {
   c.sock = s;
   c.from = endpoint(addr);
   c.connectedAt = c.lastHeard = c.lastSent = nowMs();
-  if (!link::isPrivateIPv4(ntohl(addr.sin_addr.s_addr))) {
-    sendWithReason(c, "refused", link::kReasonNotPrivate);
+  if (!remote_link::isPrivateIPv4(ntohl(addr.sin_addr.s_addr))) {
+    sendWithReason(c, "refused", remote_link::kReasonNotPrivate);
     closeSocket(c.sock);
     say("controller refused " + c.from + ": not a private address");
     return;
   }
-  dropPending(link::kReasonReplaced, "another controller connected first");
+  dropPending(remote_link::kReasonReplaced, "another controller connected first");
   r.pending = c;
 }
 
 // The first line from a new controller: the right version and code, or it is refused.
 void onPendingLine(const char *text) {
-  link::Message m;
-  if (!link::parse(text, m)) return dropPending(link::kReasonUnknownLine, "unknown line");
-  if (m.kind != link::Kind::Hello) return dropPending(link::kReasonNoHello, "no link code in its first line");
-  if (m.version != link::kVersion) {
-    return dropPending(link::kReasonWrongVersion, "wrong version (it sent " + std::to_string(m.version) + ", this is " + std::to_string(link::kVersion) + ")");
+  remote_link::Message m;
+  if (!remote_link::parse(text, m)) return dropPending(remote_link::kReasonUnknownLine, "unknown line");
+  if (m.kind != remote_link::Kind::Hello) return dropPending(remote_link::kReasonNoHello, "no link code in its first line");
+  if (m.version != remote_link::kVersion) {
+    return dropPending(remote_link::kReasonWrongVersion, "wrong version (it sent " + std::to_string(m.version) + ", this is " + std::to_string(remote_link::kVersion) + ")");
   }
-  if (!link::codeMatches(m.code, r.code.c_str())) return dropPending(link::kReasonWrongCode, "wrong code");
+  if (!remote_link::codeMatches(m.code, r.code.c_str())) return dropPending(remote_link::kReasonWrongCode, "wrong code");
   if (r.current.sock != kNoSocket) {
     releaseKeys("controller replaced");
-    dropCurrent(link::kReasonReplaced, "replaced by " + r.pending.from, true);
+    dropCurrent(remote_link::kReasonReplaced, "replaced by " + r.pending.from, true);
   }
   r.current = r.pending;
   r.pending = Client();
@@ -250,30 +250,30 @@ void onPendingLine(const char *text) {
 }
 
 void onLine(const char *text) {
-  link::Message m;
-  if (!link::parse(text, m)) return dropCurrent(link::kReasonUnknownLine, "unknown line", true);
+  remote_link::Message m;
+  if (!remote_link::parse(text, m)) return dropCurrent(remote_link::kReasonUnknownLine, "unknown line", true);
   switch (m.kind) {
-    case link::Kind::Ping:
+    case remote_link::Kind::Ping:
       return;
-    case link::Kind::Bye:
-      return dropCurrent(link::kReasonClosing, std::string("closed by the controller (") + m.reason + ")", false);
-    case link::Kind::ReleaseAll:
+    case remote_link::Kind::Bye:
+      return dropCurrent(remote_link::kReasonClosing, std::string("closed by the controller (") + m.reason + ")", false);
+    case remote_link::Kind::ReleaseAll:
       releaseKeys("controller asked");
       return;
-    case link::Kind::KeyDown:
-    case link::Kind::KeyUp:
-    case link::Kind::KeyTap: {
+    case remote_link::Kind::KeyDown:
+    case remote_link::Kind::KeyUp:
+    case remote_link::Kind::KeyTap: {
       hid::WindowsKey key;
       if (!hid::windowsKey(m.page, m.usage, key)) {
         char usage[8];
         std::snprintf(usage, sizeof usage, "0x%02X", m.usage);
-        return dropCurrent(link::kReasonUnknownKey, std::string("unknown key ") + (m.page == hid::kPageKeyboard ? "keyboard " : "consumer ") + usage, true);
+        return dropCurrent(remote_link::kReasonUnknownKey, std::string("unknown key ") + (m.page == hid::kPageKeyboard ? "keyboard " : "consumer ") + usage, true);
       }
       const uint32_t now = nowMs();
-      if (m.kind == link::Kind::KeyDown) {
+      if (m.kind == remote_link::Kind::KeyDown) {
         say(std::string("key down ") + key.name);
         r.held.down(key, now);
-      } else if (m.kind == link::Kind::KeyUp) {
+      } else if (m.kind == remote_link::Kind::KeyUp) {
         say(std::string("key up ") + key.name);
         r.held.up(key);
       } else {
@@ -283,11 +283,11 @@ void onLine(const char *text) {
       }
       return;
     }
-    case link::Kind::Hello:
-    case link::Kind::Ok:
-    case link::Kind::Refused:
-    case link::Kind::Unknown:
-      return dropCurrent(link::kReasonUnknownLine, "unknown line", true);
+    case remote_link::Kind::Hello:
+    case remote_link::Kind::Ok:
+    case remote_link::Kind::Refused:
+    case remote_link::Kind::Unknown:
+      return dropCurrent(remote_link::kReasonUnknownLine, "unknown line", true);
   }
 }
 
@@ -298,13 +298,13 @@ bool readFrom(Client &c, bool accepted) {
   if (n <= 0) return false;
   c.lastHeard = nowMs();
   for (int i = 0; i < n; ++i) {
-    const link::LineReader::Result result = c.reader.push(chunk[i]);
-    if (result == link::LineReader::TooLong) {
-      if (accepted) dropCurrent(link::kReasonLineTooLong, "line too long", true);
-      else dropPending(link::kReasonLineTooLong, "line too long");
+    const remote_link::LineReader::Result result = c.reader.push(chunk[i]);
+    if (result == remote_link::LineReader::TooLong) {
+      if (accepted) dropCurrent(remote_link::kReasonLineTooLong, "line too long", true);
+      else dropPending(remote_link::kReasonLineTooLong, "line too long");
       return true;
     }
-    if (result != link::LineReader::Line) continue;
+    if (result != remote_link::LineReader::Line) continue;
     if (accepted) onLine(c.reader.line());
     else onPendingLine(c.reader.line());
     if (c.sock == kNoSocket) return true;  // the line ended the connection
@@ -317,16 +317,16 @@ bool readFrom(Client &c, bool accepted) {
 // Lets go of keys and ends silent connections, sends keep-alives, repeats held keys.
 void tick() {
   const uint32_t now = nowMs();
-  if (r.pending.sock != kNoSocket && now - r.pending.connectedAt >= link::kHelloTimeoutMs) {
-    dropPending(link::kReasonNoHello, "no link code within " + std::to_string(link::kHelloTimeoutMs / 1000) + " s");
+  if (r.pending.sock != kNoSocket && now - r.pending.connectedAt >= remote_link::kHelloTimeoutMs) {
+    dropPending(remote_link::kReasonNoHello, "no link code within " + std::to_string(remote_link::kHelloTimeoutMs / 1000) + " s");
   }
   if (r.current.sock != kNoSocket) {
     const uint32_t silence = now - r.current.lastHeard;
-    if (r.held.count() > 0 && silence >= link::kHeldSilenceMs) releaseKeys((std::to_string(link::kHeldSilenceMs) + " ms without a line").c_str());
-    if (silence >= link::kIdleSilenceMs) {
-      dropCurrent(link::kReasonSilence, std::to_string(link::kIdleSilenceMs / 1000) + " s without a line", true);
-    } else if (now - r.current.lastSent >= link::kIdleKeepAliveMs) {
-      if (!sendWord(r.current, "ping")) dropCurrent(link::kReasonClosing, "could not send", false);
+    if (r.held.count() > 0 && silence >= remote_link::kHeldSilenceMs) releaseKeys((std::to_string(remote_link::kHeldSilenceMs) + " ms without a line").c_str());
+    if (silence >= remote_link::kIdleSilenceMs) {
+      dropCurrent(remote_link::kReasonSilence, std::to_string(remote_link::kIdleSilenceMs / 1000) + " s without a line", true);
+    } else if (now - r.current.lastSent >= remote_link::kIdleKeepAliveMs) {
+      if (!sendWord(r.current, "ping")) dropCurrent(remote_link::kReasonClosing, "could not send", false);
     }
   }
   r.repeating = true;
@@ -342,11 +342,11 @@ uint32_t waitMs() {
     if (due < 0) due = 0;
     if (static_cast<uint32_t>(due) < wait) wait = static_cast<uint32_t>(due);
   };
-  if (r.pending.sock != kNoSocket) sooner(static_cast<int64_t>(r.pending.connectedAt) + link::kHelloTimeoutMs - now);
+  if (r.pending.sock != kNoSocket) sooner(static_cast<int64_t>(r.pending.connectedAt) + remote_link::kHelloTimeoutMs - now);
   if (r.current.sock != kNoSocket) {
-    if (r.held.count() > 0) sooner(static_cast<int64_t>(r.current.lastHeard) + link::kHeldSilenceMs - now);
-    sooner(static_cast<int64_t>(r.current.lastHeard) + link::kIdleSilenceMs - now);
-    sooner(static_cast<int64_t>(r.current.lastSent) + link::kIdleKeepAliveMs - now);
+    if (r.held.count() > 0) sooner(static_cast<int64_t>(r.current.lastHeard) + remote_link::kHeldSilenceMs - now);
+    sooner(static_cast<int64_t>(r.current.lastHeard) + remote_link::kIdleSilenceMs - now);
+    sooner(static_cast<int64_t>(r.current.lastSent) + remote_link::kIdleKeepAliveMs - now);
   }
   const int32_t repeatIn = r.held.nextRepeatIn(now);
   if (repeatIn >= 0) sooner(repeatIn);
@@ -387,7 +387,7 @@ std::vector<std::string> addresses() {
     for (const IP_ADAPTER_UNICAST_ADDRESS *u = a->FirstUnicastAddress; u; u = u->Next) {
       if (u->Address.lpSockaddr->sa_family != AF_INET) continue;
       const uint32_t ip = ntohl(reinterpret_cast<const sockaddr_in *>(u->Address.lpSockaddr)->sin_addr.s_addr);
-      if (link::isPrivateIPv4(ip) && (ip >> 24) != 127) out.push_back(dotted(ip) + " (" + ascii(a->FriendlyName) + ")");
+      if (remote_link::isPrivateIPv4(ip) && (ip >> 24) != 127) out.push_back(dotted(ip) + " (" + ascii(a->FriendlyName) + ")");
     }
   }
 #else
@@ -396,7 +396,7 @@ std::vector<std::string> addresses() {
   for (const ifaddrs *a = list; a; a = a->ifa_next) {
     if (!a->ifa_addr || a->ifa_addr->sa_family != AF_INET || (a->ifa_flags & IFF_LOOPBACK) || !(a->ifa_flags & IFF_UP)) continue;
     const uint32_t ip = ntohl(reinterpret_cast<const sockaddr_in *>(a->ifa_addr)->sin_addr.s_addr);
-    if (link::isPrivateIPv4(ip)) out.push_back(dotted(ip) + " (" + a->ifa_name + ")");
+    if (remote_link::isPrivateIPv4(ip)) out.push_back(dotted(ip) + " (" + a->ifa_name + ")");
   }
   freeifaddrs(list);
 #endif
@@ -443,7 +443,7 @@ void usage() {
                "Listens for the on-screen remote on another computer and presses the keys it sends.\n"
                "Default port %u, listening on every address of this computer. With no --code, a\n"
                "random code is made and printed. --no-keys prints the keys instead of pressing them.\n",
-               static_cast<unsigned>(link::kDefaultPort));
+               static_cast<unsigned>(remote_link::kDefaultPort));
 }
 
 bool parseOptions(int argc, char **argv) {
@@ -464,10 +464,10 @@ bool parseOptions(int argc, char **argv) {
       r.port = static_cast<uint16_t>(port);
     } else if (option == "--bind") {
       uint32_t ip = 0;
-      if (!link::parseIPv4(value, ip)) return false;
+      if (!remote_link::parseIPv4(value, ip)) return false;
       r.bind = value;
     } else if (option == "--code") {
-      if (!link::isValidCode(value)) return false;
+      if (!remote_link::isValidCode(value)) return false;
       r.code = value;
     } else if (option == "--log") {
       r.logPath = value;
@@ -489,7 +489,7 @@ bool listenOn() {
   setsockopt(r.listener, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
 #endif
   uint32_t ip = 0;
-  link::parseIPv4(r.bind.c_str(), ip);
+  remote_link::parseIPv4(r.bind.c_str(), ip);
   sockaddr_in addr = {};
   addr.sin_family = AF_INET;
   addr.sin_addr.s_addr = htonl(ip);
@@ -507,7 +507,7 @@ void announce() {
   const std::vector<std::string> list = addresses();
   if (list.empty()) say("Address: none found on a private network. Is this computer on the home network?");
   for (const std::string &a : list) say("Address: " + a);
-  say("Port: " + std::to_string(r.port) + (r.port == link::kDefaultPort ? "" : " (not the default, give it after the address)"));
+  say("Port: " + std::to_string(r.port) + (r.port == remote_link::kDefaultPort ? "" : " (not the default, give it after the address)"));
   say("Link code: " + r.code);
 #ifdef _WIN32
   say(r.pressKeys ? "Keys: pressed on this computer" : "Keys: not pressed (--no-keys), only printed");
@@ -516,7 +516,7 @@ void announce() {
 #endif
   if (r.log) say("Log: " + r.logPath);
   const std::string where = (list.empty() ? std::string("<this computer's address>") : list.front().substr(0, list.front().find(' '))) +
-                            (r.port == link::kDefaultPort ? "" : ":" + std::to_string(r.port));
+                            (r.port == remote_link::kDefaultPort ? "" : ":" + std::to_string(r.port));
   say("On the controller: npm run emulator -- --laptop " + where + " --code " + r.code);
   say("Waiting for the controller. Close this window to stop.");
 }
@@ -572,7 +572,7 @@ int main(int argc, char **argv) {
     timeout.tv_usec = static_cast<long>((wait % 1000) * 1000);
     const int ready = select(static_cast<int>(highest + 1), &readable, nullptr, nullptr, &timeout);
     if (ready > 0) {
-      if (r.current.sock != kNoSocket && FD_ISSET(r.current.sock, &readable) && !readFrom(r.current, true)) dropCurrent(link::kReasonClosing, "closed", false);
+      if (r.current.sock != kNoSocket && FD_ISSET(r.current.sock, &readable) && !readFrom(r.current, true)) dropCurrent(remote_link::kReasonClosing, "closed", false);
       if (r.pending.sock != kNoSocket && FD_ISSET(r.pending.sock, &readable) && !readFrom(r.pending, false)) {
         closeSocket(r.pending.sock);
         say("controller refused " + r.pending.from + ": closed before its first line");
@@ -584,8 +584,8 @@ int main(int argc, char **argv) {
   }
 
   releaseKeys("stopping");
-  dropCurrent(link::kReasonClosing, "receiver stopping", true);
-  dropPending(link::kReasonClosing, "receiver stopping");
+  dropCurrent(remote_link::kReasonClosing, "receiver stopping", true);
+  dropPending(remote_link::kReasonClosing, "receiver stopping");
   closeSocket(r.listener);
   say("stopped");
   if (r.log) std::fclose(r.log);

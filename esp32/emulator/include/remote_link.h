@@ -9,7 +9,8 @@
 
 #include <stdint.h>
 
-namespace link {
+// Not "link": unistd.h declares a function of that name on Linux.
+namespace remote_link {
 
 constexpr int kVersion = 1;
 constexpr uint16_t kDefaultPort = 47815;
@@ -364,4 +365,4 @@ inline bool isPrivateIPv4(const char *text) {
   return parseIPv4(text, address) && isPrivateIPv4(address);
 }
 
-}  // namespace link
+}  // namespace remote_link

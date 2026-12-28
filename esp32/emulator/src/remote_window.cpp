@@ -144,7 +144,7 @@ struct Link {
   bool enabled = false;      // --laptop was given
   std::wstring laptop;       // the name or address as typed, for the window
   std::string host;
-  std::string port = std::to_string(link::kDefaultPort);
+  std::string port = std::to_string(remote_link::kDefaultPort);
   std::string code;
 
   // Shared with the worker thread, under lock.
@@ -212,21 +212,21 @@ bool isDown(int i) { return app.mouseButton == i || app.latched[i]; }
 
 // What a refusal or a lost connection means, in plain words for the window.
 std::wstring plainReason(const std::string &reason) {
-  if (reason == link::kReasonWrongCode) return L"wrong link code";
-  if (reason == link::kReasonWrongVersion) return L"its link version differs from this one";
-  if (reason == link::kReasonNotPrivate) return L"this computer's address is not on a private network";
-  if (reason == link::kReasonReplaced) return L"another on-screen remote took its place";
-  if (reason == link::kReasonClosing) return L"the receiver stopped";
-  if (reason == link::kReasonSilence) return L"it heard nothing for 5 s";
-  if (reason == link::kReasonNoHello) return L"the link code did not arrive in time";
-  if (reason == link::kReasonLineTooLong || reason == link::kReasonUnknownLine || reason == link::kReasonUnknownKey) return L"it did not understand a line";
+  if (reason == remote_link::kReasonWrongCode) return L"wrong link code";
+  if (reason == remote_link::kReasonWrongVersion) return L"its link version differs from this one";
+  if (reason == remote_link::kReasonNotPrivate) return L"this computer's address is not on a private network";
+  if (reason == remote_link::kReasonReplaced) return L"another on-screen remote took its place";
+  if (reason == remote_link::kReasonClosing) return L"the receiver stopped";
+  if (reason == remote_link::kReasonSilence) return L"it heard nothing for 5 s";
+  if (reason == remote_link::kReasonNoHello) return L"the link code did not arrive in time";
+  if (reason == remote_link::kReasonLineTooLong || reason == remote_link::kReasonUnknownLine || reason == remote_link::kReasonUnknownKey) return L"it did not understand a line";
   return widen(reason);
 }
 
 // A refusal the window must not retry on its own: trying again would get the same
 // answer, or would fight another on-screen remote for the laptop.
 bool finalRefusal(const std::string &reason) {
-  return reason == link::kReasonWrongCode || reason == link::kReasonWrongVersion || reason == link::kReasonNotPrivate || reason == link::kReasonReplaced;
+  return reason == remote_link::kReasonWrongCode || reason == remote_link::kReasonWrongVersion || reason == remote_link::kReasonNotPrivate || reason == remote_link::kReasonReplaced;
 }
 
 void postLinkState(LinkState state, const std::wstring &reason) {
@@ -298,15 +298,15 @@ SOCKET connectToLaptop(std::string &why, bool &final) {
   nonBlocking = 0;
   ioctlsocket(s, FIONBIO, &nonBlocking);
 
-  char hello[link::kMaxLine + 2];
-  const int n = link::writeHello(hello, sizeof hello, lk.code.c_str());
+  char hello[remote_link::kMaxLine + 2];
+  const int n = remote_link::writeHello(hello, sizeof hello, lk.code.c_str());
   if (!sendRaw(s, hello, n)) {
     closesocket(s);
     why = "could not send the link code";
     return INVALID_SOCKET;
   }
-  link::LineReader reader;
-  const DWORD until = GetTickCount() + link::kHelloTimeoutMs;
+  remote_link::LineReader reader;
+  const DWORD until = GetTickCount() + remote_link::kHelloTimeoutMs;
   while (static_cast<LONG>(until - GetTickCount()) > 0) {
     fd_set readable;
     FD_ZERO(&readable);
@@ -317,11 +317,11 @@ SOCKET connectToLaptop(std::string &why, bool &final) {
     const int got = recv(s, chunk, sizeof chunk, 0);
     if (got <= 0) break;
     for (int i = 0; i < got; ++i) {
-      if (reader.push(chunk[i]) != link::LineReader::Line) continue;
-      link::Message m;
-      if (link::parse(reader.line(), m) && m.kind == link::Kind::Ok) return s;
+      if (reader.push(chunk[i]) != remote_link::LineReader::Line) continue;
+      remote_link::Message m;
+      if (remote_link::parse(reader.line(), m) && m.kind == remote_link::Kind::Ok) return s;
       closesocket(s);
-      if (link::parse(reader.line(), m) && (m.kind == link::Kind::Refused || m.kind == link::Kind::Bye)) {
+      if (remote_link::parse(reader.line(), m) && (m.kind == remote_link::Kind::Refused || m.kind == remote_link::Kind::Bye)) {
         why = m.reason;
         final = finalRefusal(m.reason);
       } else {
@@ -371,7 +371,7 @@ DWORD WINAPI linkWorker(void *) {
     guard.unlock();
     postLinkState(LinkState::Connected, L"");
 
-    link::LineReader reader;
+    remote_link::LineReader reader;
     DWORD lastHeard = GetTickCount();
     std::string downWhy;
     bool retry = true;
@@ -391,9 +391,9 @@ DWORD WINAPI linkWorker(void *) {
         }
         lastHeard = GetTickCount();
         for (int i = 0; i < got && !ended; ++i) {
-          if (reader.push(chunk[i]) != link::LineReader::Line) continue;
-          link::Message m;
-          if (!link::parse(reader.line(), m) || m.kind != link::Kind::Bye) continue;  // ping, and anything else, means only "still here"
+          if (reader.push(chunk[i]) != remote_link::LineReader::Line) continue;
+          remote_link::Message m;
+          if (!remote_link::parse(reader.line(), m) || m.kind != remote_link::Kind::Bye) continue;  // ping, and anything else, means only "still here"
           downWhy = m.reason;
           retry = !finalRefusal(m.reason);
           ended = true;
@@ -401,13 +401,13 @@ DWORD WINAPI linkWorker(void *) {
         if (ended) break;
       }
       const DWORD now = GetTickCount();
-      if (now - lastHeard >= link::kIdleSilenceMs) {
-        downWhy = link::kReasonSilence;
+      if (now - lastHeard >= remote_link::kIdleSilenceMs) {
+        downWhy = remote_link::kReasonSilence;
         break;
       }
       guard.lock();
       const bool wanted = lk.want && !lk.stop;
-      const DWORD every = lk.heldCount > 0 ? link::kHeldKeepAliveMs : link::kIdleKeepAliveMs;
+      const DWORD every = lk.heldCount > 0 ? remote_link::kHeldKeepAliveMs : remote_link::kIdleKeepAliveMs;
       const bool due = now - lk.lastSent >= every;
       guard.unlock();
       if (!wanted) {
@@ -473,8 +473,8 @@ void linkStop() {
 // laptop is off, as nothing goes to Windows when Keys to Windows is off.
 void linkKey(const char *kind, uint8_t page, uint16_t usage) {
   if (!app.sendKeys) return;
-  char line[link::kMaxLine + 2];
-  const int n = link::writeKey(line, sizeof line, kind, page, usage);
+  char line[remote_link::kMaxLine + 2];
+  const int n = remote_link::writeKey(line, sizeof line, kind, page, usage);
   std::lock_guard<std::mutex> guard(lk.lock);
   if (lk.sock == INVALID_SOCKET) return;
   sendRaw(lk.sock, line, n);
@@ -1372,7 +1372,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int) {
     }
   }
   LocalFree(argv);
-  if (lk.enabled && !link::isValidCode(lk.code.c_str())) {
+  if (lk.enabled && !remote_link::isValidCode(lk.code.c_str())) {
     MessageBoxW(nullptr, L"--laptop needs --code with the six-digit link code the receiver shows.", L"quickCast remote", MB_OK | MB_ICONWARNING);
     return 2;
   }
