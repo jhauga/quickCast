@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Checks every hardware file against config/keymap.json: the board's pin list, the
-// Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table, hardware/wiring.md and
-// the breadboard layout in hardware/breadboard.md and hardware/breadboard.svg.
+// Wokwi sketch, the Wokwi wiring, the hidden wires of the Wokwi pretend parts, the Wokwi
+// guide's pin table, hardware/wiring.md and the breadboard layout in
+// hardware/breadboard.md and hardware/breadboard.svg.
 // Usage:
 //   node tools/hardware.mjs           check
 //   node tools/hardware.mjs --write   rewrite the generated parts of wiring.md and
@@ -15,6 +16,7 @@ import {
   WOKWI_DIR,
   checkBoard,
   checkDiagram,
+  checkPretendParts,
   checkSketch,
   checkWokwiReadme,
   fillGenerated,
@@ -37,10 +39,13 @@ export function checkAll() {
   const keymapErrors = validateKeymap(keymap);
   if (keymapErrors.length) return keymapErrors.map((e) => `keymap.json: ${e}`);
   const board = loadBoard();
+  const sketch = readFileSync(join(WOKWI_DIR, "src", "sketch.ino"), "utf8");
+  const diagram = readJson(join(WOKWI_DIR, "diagram.json"));
   const errors = [
     ...checkBoard(keymap, board),
-    ...checkSketch(keymap, readFileSync(join(WOKWI_DIR, "src", "sketch.ino"), "utf8")),
-    ...checkDiagram(keymap, readJson(join(WOKWI_DIR, "diagram.json"))),
+    ...checkSketch(keymap, sketch),
+    ...checkDiagram(keymap, diagram),
+    ...checkPretendParts(keymap, diagram, sketch),
     ...checkWokwiReadme(keymap, readFileSync(join(WOKWI_DIR, "README.md"), "utf8")),
   ];
   const wiring = readText(WIRING_PATH);
@@ -68,7 +73,7 @@ function main(argv) {
     for (const message of errors) console.error(`  - ${message}`);
     return 1;
   }
-  console.log("hardware: OK (board pins, Wokwi sketch, Wokwi wiring, Wokwi guide, wiring.md, breadboard layout)");
+  console.log("hardware: OK (board pins, Wokwi sketch, Wokwi wiring, Wokwi pretend parts, Wokwi guide, wiring.md, breadboard layout)");
   return 0;
 }
 

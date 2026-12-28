@@ -455,6 +455,55 @@ from `1.0.0-alpha.0.11.0` to `1.0.0-alpha.0.12.0`. Its items are listed here onl
 - [ ] Owner: answer the new question in `FEEDBACK.md` on more preset buttons. The board
   has 2 spare pins, so 6 more buttons is a new design for the remote
 
+## Phase 23: The Wokwi Demo Starts Dark
+
+The browser demo in `hardware/wokwi/` tells the product's story in the order it happens,
+worked with `.claude/prompts/smoke-n-mirror-wokwi-demo.prompt.md`: the screen starts
+dark, **Home** makes a small light blink for the laptop receiving the key, and then the
+screen turns on. The picture keeps only the wires a person would build. All of it is
+pretend, and nothing in the real remote's program changes. It adds behaviour to the demo,
+a check and a test, so it is a minor version update, applied on 2026-12-28 from
+`1.0.0-alpha.0.12.0` to `1.0.0-alpha.0.13.0`. Its items are listed here only.
+
+- [x] The sketch starts dark and stays black until **Home**: nothing is drawn while dark,
+  the battery level and the sleep state still update, and the hints go to the text panel
+- [x] The laptop light on GPIO 2: one blink for every key sent, three more when **Home**
+  turns the screen on, and none for a button that cannot wake a sleeping remote. Presses
+  during the three blinks cannot cut them short or hold the screen back
+- [x] Fault: `loop()` and the code it called read the clock separately, so a timer could
+  fire at once when the millisecond changed between them. The sketch reads the clock
+  once in each pass
+- [x] `tests/host/wokwi_sketch_test.cpp` and the stand-ins in `tests/host/wokwi_sketch/`:
+  the sketch itself, unchanged, played through on a desktop compiler.
+  `tools/host-tests.mjs` puts a test's own folder first on its include path
+- [x] The picture: a blue `wokwi-led`, notes for the light and for the hidden wires, and
+  the wires of the screen, the slider and the light hidden with an empty colour
+- [x] `checkPretendParts` in `tools/lib/hardware.mjs`, run by `npm run check:hardware`,
+  with a test for each rule in `tests/hardware.test.mjs`
+- [x] The guide `hardware/wokwi/README.md` and its website copy, the two rows under
+  **Checks** in `docs/developers.md`, and `CHANGELOG.md`
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run check`,
+  `node tools/host-tests.mjs` and `pio run -d hardware/wokwi` pass
+  - Passed 2026-12-28: 184 tests with 2 skipped, 9 checks, 5 host test files with 123
+    checks in the new one, and the PlatformIO build with no warnings. The new test fails
+    for each of 25 faults put into copies of the sketch. The host tests also pass with
+    `g++` 13.3 on Ubuntu under WSL
+  - `npm test` passes with `CXX` set to a MinGW-w64 `g++` 15.1. With the first `g++` on
+    this computer's PATH, Cygwin's, 2 tests fail and 18 are cancelled, because that
+    compiler cannot build the Windows programs in `esp32/emulator/src/`. An unchanged
+    copy of the commit before this work fails the same way
+  - Not run: Wokwi itself, so the look of the picture with its wires hidden, the light
+    without a resistor and GPIO 2 on the simulated board are not verified. The two
+    window tests in `tests/laptop.test.mjs` were skipped because of the quiet rule
+- [ ] Owner: open the saved Wokwi project linked at the top of `README.md`, paste the new
+  `diagram.json` and `sketch.ino` over the old ones as steps 2 to 4 of the guide
+  describe, press play, and try the first rows of **Try these**: the dark start, the
+  light, the screen turning on and holding **Home**. Save the project so its public link
+  shows the new demo. This can share a sitting with the open Wokwi items of Phase 3
+- [ ] Owner: look at the picture. The light and the notes should sit clear of the other
+  parts, and no wire should show except the button wires and the black wire. Report
+  anything that differs from the guide
+
 ## Complete
 
 > 81 earlier items in `TODO-archive.md`, newest last.

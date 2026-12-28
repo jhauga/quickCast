@@ -2,6 +2,28 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.13.0] - 2026-12-28
+
+The browser demo in `hardware/wokwi/` now starts dark and shows the laptop receiving each key.
+
+### Added
+
+- A laptop light in the Wokwi demo: a blue LED on GPIO 2 that blinks once, for 150 ms, for every key the remote sends. It stands for the laptop receiving the key. A button that cannot wake a sleeping remote sends nothing, so the light stays off.
+- **Home** pressed while the demo's screen is dark: the text panel says the laptop heard it, the light blinks three times with the screen still black, and then the screen turns on with `Connecting to last TV` and the tiles. Presses during the blinks are ignored and cannot hold the screen back.
+- `tests/host/wokwi_sketch_test.cpp`: the Wokwi sketch itself, unchanged, built on a desktop compiler against stand-ins for the Arduino core and the two Adafruit libraries in `tests/host/wokwi_sketch/`, and played through with 123 checks: the dark start, the light, every button, hold-to-disconnect, debounce, sleep and wake, every screen, drawing off the screen, and that `loop()` never waits. `node tools/host-tests.mjs` and the CI job run it.
+- A check of the demo's pretend parts in `npm run check:hardware`: every wire to the screen, the slider or the light is hidden and no button or GND wire is, every wire names a part in the picture, no pretend part is on a button's GPIO, the pins in the sketch match the picture, and the light reaches GND.
+- `tools/host-tests.mjs`: a test with a folder named after it, `tests/host/<name>/` beside `<name>_test.cpp`, gets that folder as its first include path, so it can bring stand-in headers of its own.
+
+### Changed
+
+- The Wokwi demo's screen starts dark and stays black until **Home** is pressed, and goes dark again when **Home** is held for 2 seconds or the **Disconnect** tile is chosen. Nothing is drawn while it is dark: the status bar and the battery level appear, up to date, when the screen turns on. Hints that were written on the dark screen go to the text panel.
+- The demo's picture shows only the wires a person would build: the 15 button wires and the black GND wire. The wires to the screen, the slider and the light are hidden with an empty colour, and a note in the picture says they are there. The screen's note says it is dark until Home is pressed.
+- `hardware/wokwi/README.md`: the dark start and the light, new rows under **Try these** and **If something goes wrong**, the text panel's new lines, and what was and was not verified. `docs/developers.md` says what `npm run check:hardware` and `npm run test:host` now cover.
+
+### Fixed
+
+- In the Wokwi sketch, `loop()` read the clock once and the code it called read it again. When the millisecond changed between the two readings, a timer fired at once: a **Home** tap could count as a 2 second hold, a release could put the remote to sleep, and connecting could finish instantly. The sketch now reads the clock once in each pass. This was found by reading the code, not seen on Wokwi, and the new test fails if it comes back.
+
 ## [1.0.0-alpha.0.12.0] - 2026-12-28
 
 From the owner's two-computer test of 2026-12-27.

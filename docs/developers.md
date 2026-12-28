@@ -34,7 +34,7 @@ npm run check
 | `npm run check:text` | Fails on an em dash, an en dash, or a path inside a personal Windows user folder, in any file Git would track |
 | `npm run check:screen` | Runs the screen's self-test in a headless Chrome or Edge: all 15 buttons and OK on every item, on every screen. Skipped if neither browser is found |
 | `npm run screenshots` | Saves screenshots of five screens at 1920x1080 and 3840x2160 to `.tmp/screenshots/` |
-| `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json` |
+| `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json`. It also checks the Wokwi pretend parts (the screen, the battery slider and the laptop light), whose wires are hidden in the picture: every wire to one is hidden and no button or GND wire is, every wire names a part in the picture, none is on a button's GPIO, their pins match the sketch, and the light reaches GND |
 | `npm run check:case` | Checks that everything fits in the printable case, that its STL files match the design and are closed, and that the print files were sliced from these STL files and not changed since |
 | `npm run generate:wiring` | Rewrites the pin table and drawing in `hardware/wiring.md` |
 | `npm run case` | Rebuilds the case's three STL files and preview images |
@@ -45,7 +45,7 @@ npm run check
 | `npm run site` | Rewrites the website's copies of the hardware and firmware guides in `docs/hardware/` and `docs/esp32/` |
 | `npm run check:links` | Checks every link in the repository's Markdown files, including `#section` anchors. A link must point to a file Git would publish, so a link to an ignored file fails here as it would on GitHub. Links in `docs/` must stay inside `docs/` |
 | `npm run check:links:external` | Also fetches every web address. npmjs.com answers 403 to automated requests, so its link always shows as a problem |
-| `npm run test:host` | Compiles and runs `tests/host/` with `g++` or `clang++`, including PlatformIO's MinGW compiler if it is installed |
+| `npm run test:host` | Compiles and runs `tests/host/` with `g++` or `clang++`, including PlatformIO's MinGW compiler if it is installed. `wokwi_sketch_test.cpp` builds `hardware/wokwi/src/sketch.ino` unchanged against the stand-ins in `tests/host/wokwi_sketch/` and plays the simulation through: the dark start, the laptop light, every button and every screen. A test with a folder named after it, `tests/host/<name>/` beside `<name>_test.cpp`, gets that folder as its first include path |
 | `npm run firmware` | Builds the remote's firmware. Needs PlatformIO Core on PATH |
 | `npm run emulator` | Builds the remote emulator into `.tmp/emulator/` and opens the on-screen remote. `npm run emulator:build` only builds it. Needs `g++` or `clang++`, found as for `npm run test:host`. Warnings are errors, and PlatformIO's MinGW `g++` 5.1 misses some that gcc 15.2 on the Windows CI runner reports, so set `CXX` to a current `g++` to build as CI does |
 | `npm run receiver` | Builds `quickcast-receiver` beside the emulator and runs it in this window, for the laptop in a two-computer run. Arguments after `--` go to the receiver, for example `npm run receiver -- --no-keys --bind 127.0.0.1`. With no compiler, it runs the copy already built and says so |
@@ -403,7 +403,7 @@ TODO: confirm which screen the quickCast window should use when the laptop exten
 
 TODO: confirm that the CI runner can start WebView2, then turn on the host self-test there (`QUICKCAST_SELF_TEST`).
 
-TODO: run `hardware/wokwi/` on the Wokwi website and press all 15 buttons. It has been checked against the key map, but not run.
+TODO: run `hardware/wokwi/` on the Wokwi website and press all 15 buttons. It has been checked against the key map and played through on a desktop compiler by `tests/host/wokwi_sketch_test.cpp`, but not run on Wokwi.
 
 ## Versions
 

@@ -116,6 +116,82 @@ export function checkDiagram(keymap, diagram) {
   return errors;
 }
 
+// ---- The Wokwi pretend parts: the screen, the battery slider and the laptop light ----
+
+// The sketch's name for each pretend part's pin, and the part pin it is wired to.
+const PRETEND_PINS = [
+  ["LAPTOP_LED", "laptopLed:A"],
+  ["BATTERY_SLIDER", "battery:SIG"],
+  ["TV_SCK", "tv:SCK"],
+  ["TV_MOSI", "tv:MOSI"],
+  ["TV_DC", "tv:D/C"],
+  ["TV_CS", "tv:CS"],
+];
+const LIGHT_GROUND = "laptopLed:C";
+
+// Every `const int NAME = number` in the sketch, also where one line declares several.
+export function sketchPins(text) {
+  const pins = new Map();
+  for (const line of text.matchAll(/^const int ([^;]+);/gm)) {
+    for (const item of line[1].split(",")) {
+      const m = /^\s*([A-Z][A-Z0-9_]*)\s*=\s*(\d+)\s*$/.exec(item);
+      if (m) pins.set(m[1], Number(m[2]));
+    }
+  }
+  return pins;
+}
+
+// A pretend part is any part that is not the board, a pushbutton or a note. Its wires are
+// hidden in the picture, so these rules do what looking at the picture no longer can:
+// the wires of pretend parts are hidden and real wires never are, no pretend part shares a
+// button's pin, the sketch and the picture agree on each pin, and the light reaches GND.
+export function checkPretendParts(keymap, diagram, sketch) {
+  const errors = [];
+  const types = new Map(diagram.parts.map((part) => [part.id, part.type]));
+  const kind = (node) => {
+    const id = node.split(":")[0];
+    if (id.startsWith("$")) return "monitor"; // the Serial Monitor is not a part
+    const type = types.get(id);
+    if (!type) return "unknown";
+    if (type.startsWith("board-")) return "board";
+    if (type === "wokwi-pushbutton") return "button";
+    if (type === "wokwi-text") return "note";
+    return "pretend";
+  };
+  const group = wiringGroups(diagram);
+  const pretendPins = new Set();
+  for (const [from, to, colour] of diagram.connections) {
+    const kinds = [kind(from), kind(to)];
+    const wire = `the wire from ${from} to ${to}`;
+    if (kinds.includes("unknown")) errors.push(`diagram.json: ${wire} names a part that is not in the picture`);
+    if (kinds.includes("pretend")) {
+      if (colour !== "") errors.push(`diagram.json: ${wire} shows in ${colour}. A wire to a pretend part is hidden with an empty colour`);
+    } else if (kinds.includes("button") && kinds.every((k) => k === "button" || k === "board") && !colour) {
+      errors.push(`diagram.json: ${wire} is hidden. A real wire always has a colour`);
+    }
+    if (kinds[0] === "pretend") pretendPins.add(from);
+    if (kinds[1] === "pretend") pretendPins.add(to);
+  }
+  for (const node of pretendPins) {
+    for (const button of keymap.buttons) {
+      if (group(node) === group(`esp:${button.pin}`)) errors.push(`diagram.json: ${node} is wired to GPIO ${button.pin}, which keymap.json gives to ${button.name}`);
+    }
+  }
+  const pins = sketchPins(sketch);
+  for (const [name, node] of PRETEND_PINS) {
+    if (!pins.has(name)) {
+      errors.push(`sketch.ino: no pin is named ${name}`);
+      continue;
+    }
+    const wired = diagram.connections.filter((c) => c[0] === node || c[1] === node).map((c) => (c[0] === node ? c[1] : c[0]));
+    if (wired.length !== 1 || wired[0] !== `esp:${pins.get(name)}`) {
+      errors.push(`diagram.json: ${node} is wired to ${wired.join(" and ") || "nothing"}, but sketch.ino has ${name} = ${pins.get(name)}`);
+    }
+  }
+  if (group(LIGHT_GROUND) !== group("esp:GND")) errors.push(`diagram.json: ${LIGHT_GROUND} does not reach GND`);
+  return errors;
+}
+
 // ---- The pin table in hardware/wokwi/README.md ----
 
 export function readmePins(text) {

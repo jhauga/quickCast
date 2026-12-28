@@ -8,7 +8,9 @@ This is a working model of the quickCast remote that runs on a web page. You can
 
 ## What it does
 
-Wokwi (a website that runs a pretend circuit board) shows the remote's 15 buttons wired to a board. Beside them is a small screen that plays the part of your laptop and TV. Press **Home** and the screen shows the laptop connecting to the TV, then the quickCast tiles. Open Netflix, pause, save a bookmark, switch to mouse mode, and hold **Home** to disconnect.
+Wokwi (a website that runs a pretend circuit board) shows the remote's 15 buttons wired to a board. Beside them are a small screen that plays the part of your laptop and TV, and a small light.
+
+The screen starts dark, like a TV that is switched off. Press **Home** and the light blinks, then the screen turns on. The light stands for your laptop receiving the key the remote sent. The screen then shows the laptop connecting to the TV, followed by the quickCast tiles. Open Netflix, pause, save a bookmark, switch to mouse mode, and hold **Home** to disconnect, which turns the screen dark again.
 
 At the same time, a text panel lists the exact key each button sends, such as `Home pressed: sends F19`.
 
@@ -25,11 +27,13 @@ Wokwi cannot imitate Bluetooth, a laptop or a TV, so parts of this model are sta
 | Which 12 buttons can wake a sleeping remote | Real | The same 12 |
 | The board's shape | Pretend | An Adafruit ESP32-S3 Feather, which looks different |
 | The small screen | Pretend | There is no screen. Your laptop and TV do this job |
+| The small light | Pretend | There is no light. The key reaches your laptop over Bluetooth, with nothing to see |
 | The battery slider | Pretend | The real board measures its own battery |
 | Falling asleep after 20 seconds | Pretend | About 5 minutes, set after testing |
 | Keys printed as text | Pretend | Keys travel to the laptop over Bluetooth |
+| The hidden wires to the screen, the slider and the light | Pretend | None of these wires. Only the wires you can see are real: one from each button to its pin, and the black wire to GND |
 
-Do not buy or wire a screen or a slider. They exist only to make the model watchable.
+Do not buy or wire a screen, a slider or a light. They exist only to make the model watchable.
 
 ## Before you start
 
@@ -49,7 +53,7 @@ Do not buy or wire a screen or a slider. They exist only to make the model watch
 
 2. Above the editor, select the `diagram.json` tab. Click inside the text, press `Ctrl + A`, then `Delete`. The editor is now empty.
 
-3. Open the file `hardware/wokwi/diagram.json` from this project, copy all of it, and paste it into the empty editor. The picture on the right changes to 15 labelled buttons, a board, a small black screen and a slider.
+3. Open the file `hardware/wokwi/diagram.json` from this project, copy all of it, and paste it into the empty editor. The picture on the right changes to 15 labelled buttons, a board, a small black screen, a small light and a slider.
 
 4. Select the `sketch.ino` tab. Empty it the same way, then paste in all of `hardware/wokwi/src/sketch.ino`.
 
@@ -67,7 +71,7 @@ Do not buy or wire a screen or a slider. They exist only to make the model watch
 
    Both names now appear in the Library Manager list.
 
-7. Press the green play button above the picture. Wokwi prepares the program, which can take up to a minute the first time. The small screen then reads `TV not connected` and `Press Home`.
+7. Press the green play button above the picture. Wokwi prepares the program, which can take up to a minute the first time. The small screen stays dark until you press **Home**, so a dark screen here is not a fault. The text panel under the picture shows the line `The screen stays dark until Home is pressed.`
 
 ## Try these
 
@@ -75,7 +79,8 @@ Click once on the picture so your keyboard controls it. Then press the keys belo
 
 | Do this | You should see |
 | --- | --- |
-| Press `H` (Home) | `Connecting to last TV`, a bar filling up, then six tiles |
+| Before anything else, press the up arrow | The light blinks once and the text panel says `Up pressed: sends F13`. The screen stays dark, because the TV is still off |
+| Press `H` (Home) | The light blinks once for the key, then three more times. Then the screen turns on: `Connecting to last TV`, a bar filling up, then six tiles |
 | Press the arrow keys | The white frame moves between tiles |
 | Press `Enter` (OK) on Netflix | A pretend video with a timer that counts up |
 | Press `P` (Play) | `Paused`. Press it again for `Playing` |
@@ -84,17 +89,31 @@ Click once on the picture so your keyboard controls it. Then press the keys belo
 | Press `Backspace` (Back) | The six tiles again |
 | Press `M` (Mouse), then hold an arrow | A pointer that moves while you hold the key |
 | Press `2` (Preset 2) | Four steps ticked off one by one, then the video |
-| Hold `H` for two seconds | `TV not connected`. The laptop has disconnected |
 | Drag the slider | The battery percentage at the top right changes |
-| Touch nothing for 20 seconds | `asleep` at the top. Now press `M`: nothing happens |
+| Touch nothing for 20 seconds | `asleep` at the top. Now press `M`: the bottom line reads `Can't wake the remote`, and the light stays off |
+| Hold `H` for two seconds | The screen goes dark again. The laptop has disconnected |
 
-The last row shows a real limit. Mouse, Vol+ and Vol- cannot wake the remote. Any other button can.
+The `asleep` row shows a real limit. Mouse, Vol+ and Vol- cannot wake the remote. Any other button can.
 
-The text panel under the picture lists every press, for example:
+The light blinks once for every key the remote sends.
+
+The text panel under the picture lists every press. Lines that begin `[remote]` are what the remote does, and lines that begin `[laptop]` are what the pretend laptop does with the key. The first two rows of the table print this:
 
 ```text
+[remote] Up pressed: sends F13
+  [laptop] the TV is off. Press Home to turn it on
+[remote] Up released
 [remote] Home pressed: sends F19
+[remote] Home released
+  [laptop] heard Home, turning the screen on
   [laptop] connect to the TV used last
+  [laptop] TV connected, show quickCast Home
+```
+
+Holding `H` while the screen is already dark prints one more line:
+
+```text
+  [laptop] already disconnected from the TV
 ```
 
 ### Keys
@@ -149,7 +168,10 @@ On Wokwi's free plan you can view and run the picture in VS Code, but not rearra
 | The picture did not change after pasting | The paste went into the wrong tab. Select `diagram.json` and repeat steps 2 and 3 |
 | Keys do nothing | Click once on the picture. Keys only work while the simulation is running and the picture is selected |
 | The screen's writing is upside down | In `sketch.ino`, change `tv.setRotation(1);` to `tv.setRotation(3);` and press play again |
-| The screen stays black after a minute | Stop, then press play again. If it stays black, the text panel under the picture usually says why |
+| The screen is dark when the model starts | Nothing is wrong. It stays dark until you press `H` (Home) |
+| The screen is still dark after you pressed `H` and the light blinked | Stop, then press play again. If it stays dark, the text panel under the picture usually says why |
+| The light never blinks | Press `H` and read the text panel. If it shows `Home pressed: sends F19` and the light stays off, please report it: the light uses a pin that has not been tried on Wokwi yet. If the panel shows nothing new, the key did not reach the model, so see the row for keys that do nothing |
+| `M`, `Page Up` or `Page Down` does nothing and the light stays off | The remote fell asleep after 20 quiet seconds, and those three buttons cannot wake it. Press any other button first. The text panel says the same |
 | The Mouse button does nothing while `awake` shows | Please report it. That button uses a pin the stand-in board may treat differently from the real one |
 | No check mark in the bottom bar of VS Code | PlatformIO IDE has not finished installing. Wait for its message, then close and reopen the folder |
 
@@ -218,11 +240,12 @@ With the model running, press a button and read the pin's row in the table above
 
 ## For Developers
 
-- `diagram.json`: `board-esp32-s3-devkitc-1` stands in for the Feather because `wokwi-boards` has no Feather ESP32-S3. GPIO numbers match `PLAN.md` section 5. Pretend parts: `wokwi-ili9341` on GPIO 21 (SCK), 40 (MOSI), 41 (D/C), 42 (CS), and `wokwi-slide-potentiometer` on GPIO 7. None of those GPIOs is used by the remote.
-- `src/sketch.ino`: valid as both an Arduino sketch and C++. The button table at the top is the only real-remote logic. Everything below `Pretend parts` is the demo.
+- `diagram.json`: `board-esp32-s3-devkitc-1` stands in for the Feather because `wokwi-boards` has no Feather ESP32-S3. GPIO numbers match `PLAN.md` section 5. Pretend parts: `wokwi-ili9341` on GPIO 21 (SCK), 40 (MOSI), 41 (D/C), 42 (CS), `wokwi-slide-potentiometer` on GPIO 7, and `wokwi-led` on GPIO 2 with no resistor. None of those GPIOs is a button's. On the real board, GPIO 7 and 21 are reserved in `config/keymap.json` (the I2C and STEMMA QT power switch, and the NeoPixel power switch), while GPIO 2, 40, 41 and 42 are neither reserved nor on the Feather's two pin rows in `../feather-esp32-s3.json`.
+- The pretend parts' wires are hidden: each of their connections in `diagram.json` has an empty colour (`""`), which Wokwi does not draw. The parts are still wired. Only the 15 button wires and the black GND wires show.
+- `src/sketch.ino`: valid as both an Arduino sketch and C++. The button table at the top is the only real-remote logic. Everything below `Pretend parts` is the demo. The screen starts in `S_OFF`, filled with black, and nothing is drawn while it is dark. A Home tap while dark enters `S_WAKING`: the light on GPIO 2 blinks three times, then the sketch connects as before. The light also blinks once, for 150 ms, for every key sent. `loop()` reads `millis()` once per pass and never waits.
 - `libraries.txt`: the same two libraries the Library Manager adds, for anyone who prefers to paste the file.
 - `platformio.ini` and `wokwi.toml`: for Wokwi for VS Code and `wokwi-cli`. `wokwi.toml` must sit in the root of the opened folder, or be chosen with `Wokwi: Select Config File`.
-- Verified so far: every part type and pin name against the Wokwi docs, `wokwi-elements` and `wokwi-boards`; no GPIO used twice; the sketch compiled on a desktop compiler against a stand-in for `Adafruit_ILI9341`, with 74 scripted checks covering every button, hold-to-disconnect, debounce, sleep and wake, and off-screen drawing.
-- Not verified: a run on Wokwi, the ESP32 compile, the PlatformIO build, the display orientation (`rotate: 90` with `setRotation(1)`, taken from `wokwi/wokwi-part-tests`), and GPIO 36 as an input on the simulated DevKitC-1.
-- `npm run check` compares the button table in `src/sketch.ino`, the wiring in `diagram.json` and the pin table above with `config/keymap.json`, so the copies here cannot drift. See `tools/hardware.mjs`.
+- Verified so far: every part type and pin name against the Wokwi docs, `wokwi-elements` and `wokwi-boards`; no GPIO used twice; the sketch itself, unchanged, built on a desktop compiler with `-std=c++11 -Wall -Wextra -Werror` against stand-ins for the Arduino core and both Adafruit libraries, and played through by `tests/host/wokwi_sketch_test.cpp` with 123 checks: the dark start, the light, the three blinks before the screen turns on, presses during them, every button, hold-to-disconnect, debounce, sleep and wake, every screen, off-screen drawing, and that no pass of `loop()` waits. `node tools/host-tests.mjs` and CI run it. `pio run -d hardware/wokwi` builds the sketch for the ESP32-S3 with no warnings, with Adafruit ILI9341 1.7.1 and Adafruit GFX Library 2.0.1.
+- Not verified: a run on Wokwi; the look of the picture with its wires hidden, and the places of the light and the notes, which were set by arithmetic from the parts' sizes; the light without a resistor; GPIO 2 as an output on the simulated DevKitC-1; the display orientation (`rotate: 90` with `setRotation(1)`, taken from `wokwi/wokwi-part-tests`); and GPIO 36 as an input on the simulated DevKitC-1.
+- `npm run check` compares the button table in `src/sketch.ino`, the wiring in `diagram.json` and the pin table above with `config/keymap.json`, so the copies here cannot drift. Hidden wires cannot be checked by eye, so it also checks the pretend parts: every wire to one is hidden and no button or GND wire is, every wire names a part in the picture, no pretend part is on a button's GPIO, the pins in the sketch (`LAPTOP_LED`, `BATTERY_SLIDER`, `TV_SCK`, `TV_MOSI`, `TV_DC`, `TV_CS`) match the picture, and the light's `C` pin reaches GND. See `tools/hardware.mjs`.
 - The printed labels come from Adafruit's board file for this board, listed in `../feather-esp32-s3.json`.

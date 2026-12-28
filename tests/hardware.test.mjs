@@ -9,11 +9,13 @@ import {
   boardPins,
   checkBoard,
   checkDiagram,
+  checkPretendParts,
   checkSketch,
   checkWokwiReadme,
   fillGenerated,
   loadBoard,
   sketchButtons,
+  sketchPins,
 } from "../tools/lib/hardware.mjs";
 import { BREADBOARD_GENERATED, MAX_WIRE_MM, breadboardLayout, breadboardSvg, checkBreadboard, wireLengthMm } from "../tools/lib/breadboard.mjs";
 import { checkAll } from "../tools/hardware.mjs";
@@ -89,6 +91,66 @@ describe("Wokwi simulation check", () => {
 
   it("fails when the guide's pin table is wrong", () => {
     assert.match(checkWokwiReadme(keymap(), readme.replace("| Mouse | `36` | `SCK` |", "| Mouse | `35` | `SCK` |"))[0], /Mouse is 35\/SCK/);
+  });
+});
+
+// The screen, the battery slider and the laptop light. Their wires are hidden in the
+// picture, so each rule here is one that looking at the picture used to cover.
+describe("Wokwi pretend parts check", () => {
+  const wireOf = (d, node) => d.connections.find((c) => c[0] === node || c[1] === node);
+  const errorsAfter = (change) => {
+    const d = diagram();
+    change(d);
+    return checkPretendParts(keymap(), d, sketch);
+  };
+  const without = (node) => (d) => {
+    d.connections = d.connections.filter((c) => c[0] !== node && c[1] !== node);
+  };
+
+  it("reads the sketch's pretend pins and passes on the real files", () => {
+    const pins = sketchPins(sketch);
+    assert.deepEqual(["LAPTOP_LED", "BATTERY_SLIDER", "TV_SCK", "TV_MOSI", "TV_DC", "TV_CS"].map((name) => pins.get(name)), [2, 7, 21, 40, 41, 42]);
+    assert.deepEqual(checkPretendParts(keymap(), diagram(), sketch), []);
+  });
+
+  it("fails when a wire to a pretend part shows", () => {
+    const errors = errorsAfter((d) => { wireOf(d, "tv:CS")[2] = "gold"; });
+    assert.deepEqual(errors, ["diagram.json: the wire from tv:CS to esp:42 shows in gold. A wire to a pretend part is hidden with an empty colour"]);
+    for (const node of ["tv:VCC", "battery:SIG", "laptopLed:C"]) {
+      assert.ok(errorsAfter((d) => { wireOf(d, node)[2] = "red"; }).some((e) => e.includes(`from ${node} to`) && /shows in red/.test(e)), node);
+    }
+  });
+
+  it("fails when a real wire is hidden", () => {
+    assert.deepEqual(errorsAfter((d) => { wireOf(d, "btnUp:1.r")[2] = ""; }), ["diagram.json: the wire from btnUp:1.r to esp:18 is hidden. A real wire always has a colour"]);
+    assert.ok(errorsAfter((d) => { wireOf(d, "btnHome:2.r")[2] = ""; }).some((e) => /from btnHome:2\.r to btnMouse:2\.l is hidden/.test(e)));
+    assert.ok(errorsAfter((d) => { wireOf(d, "esp:GND.1")[2] = ""; }).some((e) => /from btnPreset1:2\.l to esp:GND\.1 is hidden/.test(e)));
+    // The two Serial Monitor lines are hidden in the real file, and the real file passes.
+    assert.equal(diagram().connections.filter((c) => c[1].startsWith("$serialMonitor:") && c[2] === "").length, 2);
+  });
+
+  it("fails when a pretend part is wired to a button's pin", () => {
+    const errors = errorsAfter((d) => { wireOf(d, "laptopLed:A")[1] = "esp:5"; });
+    assert.ok(errors.some((e) => /laptopLed:A is wired to GPIO 5, which keymap\.json gives to Home/.test(e)), errors.join("; "));
+    const k = keymap();
+    k.buttons.find((b) => b.id === "mouse").pin = 2;
+    assert.ok(checkPretendParts(k, diagram(), sketch).some((e) => /laptopLed:A is wired to GPIO 2, which keymap\.json gives to Mouse/.test(e)));
+  });
+
+  it("fails when the sketch and the picture disagree on a pretend part's pin", () => {
+    assert.deepEqual(checkPretendParts(keymap(), diagram(), sketch.replace("LAPTOP_LED = 2;", "LAPTOP_LED = 4;")), ["diagram.json: laptopLed:A is wired to esp:2, but sketch.ino has LAPTOP_LED = 4"]);
+    assert.ok(errorsAfter((d) => { wireOf(d, "tv:SCK")[1] = "esp:20"; }).some((e) => /tv:SCK is wired to esp:20, but sketch\.ino has TV_SCK = 21/.test(e)));
+    assert.ok(errorsAfter(without("battery:SIG")).some((e) => /battery:SIG is wired to nothing, but sketch\.ino has BATTERY_SLIDER = 7/.test(e)));
+    assert.ok(checkPretendParts(keymap(), diagram(), sketch.replace("const int LAPTOP_LED", "const int LIGHT")).some((e) => /sketch\.ino: no pin is named LAPTOP_LED/.test(e)));
+  });
+
+  it("fails when the light's other leg does not reach GND", () => {
+    assert.deepEqual(errorsAfter(without("laptopLed:C")), ["diagram.json: laptopLed:C does not reach GND"]);
+    assert.ok(errorsAfter((d) => { wireOf(d, "laptopLed:C")[1] = "esp:3V3.1"; }).some((e) => /laptopLed:C does not reach GND/.test(e)));
+  });
+
+  it("fails when a wire names a part that is not in the picture", () => {
+    assert.ok(errorsAfter((d) => { wireOf(d, "tv:GND")[0] = "screen:GND"; }).some((e) => /from screen:GND to esp:GND\.2 names a part that is not in the picture/.test(e)));
   });
 });
 

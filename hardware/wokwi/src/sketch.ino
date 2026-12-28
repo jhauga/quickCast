@@ -1,9 +1,11 @@
 // quickCast remote: Wokwi simulation
 //
 // Real in this sketch:    the 15 buttons, their GPIO numbers, and the key each one sends.
-// Pretend in this sketch: the screen (it plays the laptop and the TV), the battery
-//                         slider, the 20 second sleep timer, and Bluetooth (each key
-//                         is printed to the Serial Monitor in place of being sent).
+// Pretend in this sketch: the screen (it plays the laptop and the TV, and stays dark
+//                         until Home is pressed), the small light (it blinks when the
+//                         pretend laptop receives a key), the battery slider, the
+//                         20 second sleep timer, and Bluetooth (each key is printed to
+//                         the Serial Monitor in place of being sent).
 //
 // The program for the real remote is a different, smaller file with no screen code.
 
@@ -54,11 +56,14 @@ const unsigned long HOLD_MS = 2000;         // holding Home this long disconnect
 const unsigned long SLEEP_AFTER_MS = 20000; // pretend: the real remote waits about 5 minutes
 
 // ---------------------------------------------------------------------------
-// Pretend parts: a small screen that plays the laptop and TV, and a slider that
-// plays the battery. Neither is part of the real remote.
+// Pretend parts: a small screen that plays the laptop and TV, a light that blinks
+// when the pretend laptop receives a key, and a slider that plays the battery.
+// None of them is part of the real remote. The screen is dark until Home is pressed.
 // ---------------------------------------------------------------------------
 const int TV_SCK = 21, TV_MOSI = 40, TV_DC = 41, TV_CS = 42;
 const int BATTERY_SLIDER = 7;
+const int LAPTOP_LED = 2;
+const unsigned long BLINK_MS = 150;  // the light is on this long, then off at least this long
 
 Adafruit_ILI9341 tv(&SPI, TV_DC, TV_CS, -1);
 
@@ -66,7 +71,9 @@ const uint16_t C_BLACK = 0x0000, C_WHITE = 0xFFFF, C_BAR = 0x2104, C_BG = 0x10A2
 const uint16_t C_DIM = 0x8410, C_RED = 0xC000, C_GREEN = 0x0580, C_BLUE = 0x02B5;
 const uint16_t C_PAGE = 0x18E3, C_ACCENT = 0xFFE0;
 
-enum Screen { S_OFF, S_CONNECTING, S_HOME, S_PLAYER, S_BOOKMARKS, S_PRESETS, S_PRESET_RUN, S_SETTINGS };
+// S_OFF: the screen is black. S_WAKING: Home was pressed, the light is blinking and the
+// screen is still black. Every screen after those two is lit.
+enum Screen { S_OFF, S_WAKING, S_CONNECTING, S_HOME, S_PLAYER, S_BOOKMARKS, S_PRESETS, S_PRESET_RUN, S_SETTINGS };
 
 const char *TILE_NAMES[6] = {"Netflix", "YouTube", "Bookmarks", "Presets", "Settings", "Disconnect"};
 const uint16_t TILE_COLORS[6] = {0xC000, 0xFA20, 0x02B5, 0x0520, 0x630C, 0x8010};
@@ -76,14 +83,17 @@ const int EPISODE_SECONDS = 42 * 60;
 
 Screen screen = S_OFF;
 bool tvConnected = false, mouseMode = false, playing = false, asleep = false, homeHoldDone = false;
+bool ledOn = false;
 int selected = 0, listIndex = 0, volume = 6, mouseSpeed = 3, batteryPercent = 0;
 int playSeconds = 0, presetStep = 0, presetNumber = 1;
 int bookmarks[5] = {754, 0, 0, 0, 0};
 int bookmarkCount = 1;
 int pointerX = 160, pointerY = 130;
 const char *playerTitle = "Netflix";
+unsigned long now = 0;  // millis() when this pass of loop() began. Every timer is set from it.
 unsigned long lastActivity = 0, stateTimer = 0, lastSecond = 0, lastMove = 0;
 unsigned long lastBattery = 0, lastAnimation = 0, homeDownAt = 0;
+unsigned long ledChangedAt = 0, blinksAsked = 0, blinksShown = 0, wakeAfterBlink = 0;
 
 void drawScreen();
 
@@ -93,9 +103,40 @@ void laptop(const char *what) {
 }
 
 // ---------------------------------------------------------------------------
+// The pretend laptop's light. It blinks once for every key the remote sends, and
+// three more times when Home turns the screen on. Blinks asked for close together
+// are shown one after another, never merged, and nothing here waits.
+// ---------------------------------------------------------------------------
+void updateLaptopLed() {
+  if (now - ledChangedAt < BLINK_MS) return;  // every on and every off lasts this long
+  if (ledOn) {
+    ledOn = false;
+    blinksShown++;
+  } else if (blinksShown != blinksAsked) {
+    ledOn = true;
+  } else {
+    return;
+  }
+  ledChangedAt = now;
+  digitalWrite(LAPTOP_LED, ledOn ? HIGH : LOW);
+}
+
+void blinkLaptopLed(unsigned long times) {
+  blinksAsked += times;
+  updateLaptopLed();  // starts at once when the light is free
+}
+
+// Dark means black: while this is true nothing is drawn on the screen. drawStatusBar()
+// and footer() check it themselves, so their callers do not have to.
+bool screenDark() {
+  return screen == S_OFF || screen == S_WAKING;
+}
+
+// ---------------------------------------------------------------------------
 // Drawing on the pretend screen (320 x 240 pixels)
 // ---------------------------------------------------------------------------
 void footer(const char *text) {
+  if (screenDark()) return;
   tv.fillRect(0, 218, 320, 22, C_BAR);
   tv.setTextSize(2);
   tv.setTextColor(C_WHITE);
@@ -131,6 +172,7 @@ void printTime(int seconds) {
 }
 
 void drawStatusBar() {
+  if (screenDark()) return;
   tv.fillRect(0, 0, 320, 24, C_BAR);
   tv.setTextSize(2);
   tv.setTextColor(tvConnected ? C_GREEN : C_DIM);
@@ -247,6 +289,10 @@ void movePointer(int dx, int dy) {
 }
 
 void drawScreen() {
+  if (screenDark()) {
+    tv.fillScreen(C_BLACK);  // the whole screen, status bar and footer included
+    return;
+  }
   drawStatusBar();
   if (mouseMode) {
     clearMain(C_PAGE);
@@ -257,11 +303,8 @@ void drawScreen() {
   }
   switch (screen) {
     case S_OFF:
-      clearMain(C_BLACK);
-      center("TV not connected", 90);
-      center("Press Home", 120);
-      footer("Home: connect");
-      break;
+    case S_WAKING:
+      break;  // dark: filled with black above
     case S_CONNECTING:
       clearMain(C_BLACK);
       center("Connecting to last TV", 90);
@@ -331,15 +374,24 @@ void startPlayer(const char *name, int atSeconds) {
   playing = true;
   mouseMode = false;
   screen = S_PLAYER;
-  lastSecond = millis();
+  lastSecond = now;
   drawScreen();
 }
 
 void startConnecting() {
   screen = S_CONNECTING;
-  stateTimer = millis();
+  stateTimer = now;
   laptop("connect to the TV used last");
   drawScreen();
+}
+
+// Home was pressed while the screen was dark, and the pretend laptop heard it. Its light
+// blinks three times with the screen still black. loop() turns the screen on after that.
+void startWaking() {
+  screen = S_WAKING;
+  laptop("heard Home, turning the screen on");
+  blinkLaptopLed(3);
+  wakeAfterBlink = blinksAsked;  // blinks asked for later do not hold the screen back
 }
 
 void disconnectTv() {
@@ -356,14 +408,14 @@ void startPreset(int number) {
   presetStep = 0;
   mouseMode = false;
   screen = S_PRESET_RUN;
-  stateTimer = millis();
+  stateTimer = now;
   laptop("run a preset");
   drawScreen();
 }
 
 void togglePlay() {
   playing = !playing;
-  lastSecond = millis();
+  lastSecond = now;
   laptop(playing ? "play" : "pause");
   drawPlayState();
 }
@@ -416,9 +468,9 @@ void moveList(int by, int count, bool bookmarkList) {
 }
 
 void homeTapped() {
-  if (screen == S_CONNECTING) return;
+  if (screen == S_WAKING || screen == S_CONNECTING) return;  // already on its way
   if (!tvConnected) {
-    startConnecting();
+    startWaking();
   } else {
     laptop("show quickCast Home");
     goHome();
@@ -427,9 +479,9 @@ void homeTapped() {
 
 void handlePress(int b) {
   if (b == B_HOME) return;  // Home is decided when it is released or held
-  if (screen == S_CONNECTING || screen == S_PRESET_RUN) return;
-  if (!tvConnected) {
-    footer("Press Home to connect");
+  if (screen == S_WAKING || screen == S_CONNECTING || screen == S_PRESET_RUN) return;
+  if (!tvConnected) {  // the screen is dark, so the hint goes to the Serial Monitor
+    laptop("the TV is off. Press Home to turn it on");
     return;
   }
 
@@ -544,13 +596,14 @@ void pressed(int b) {
     drawStatusBar();
   }
   btn.ignored = false;
-  lastActivity = millis();
+  lastActivity = now;
   Serial.print("[remote] ");
   Serial.print(btn.name);
   Serial.print(" pressed: sends ");
   Serial.println(btn.key);
+  blinkLaptopLed(1);  // the pretend laptop received the key
   if (b == B_HOME) {
-    homeDownAt = millis();
+    homeDownAt = now;
     homeHoldDone = false;
   }
   handlePress(b);
@@ -562,7 +615,7 @@ void released(int b) {
     btn.ignored = false;
     return;
   }
-  lastActivity = millis();
+  lastActivity = now;
   Serial.print("[remote] ");
   Serial.print(btn.name);
   Serial.println(" released");
@@ -570,7 +623,6 @@ void released(int b) {
 }
 
 void readButtons() {
-  unsigned long now = millis();
   for (int i = 0; i < BUTTON_COUNT; i++) {
     Button &btn = buttons[i];
     bool raw = digitalRead(btn.pin) == LOW;
@@ -597,26 +649,35 @@ void readBattery() {
 void setup() {
   Serial.begin(115200);
   for (int i = 0; i < BUTTON_COUNT; i++) pinMode(buttons[i].pin, INPUT_PULLUP);
+  pinMode(LAPTOP_LED, OUTPUT);
+  digitalWrite(LAPTOP_LED, LOW);
 
   SPI.begin(TV_SCK, -1, TV_MOSI, TV_CS);
   tv.begin();
   tv.setRotation(1);
 
   batteryPercent = (int)map(analogRead(BATTERY_SLIDER), 0, 4095, 0, 100);
-  lastActivity = millis();
+  now = millis();
+  lastActivity = now;
   Serial.println("quickCast remote simulation. Click the diagram, then press Home or the H key.");
+  Serial.println("The screen stays dark until Home is pressed.");
   drawScreen();
 }
 
 void loop() {
-  unsigned long now = millis();
+  now = millis();
   readButtons();
+  updateLaptopLed();
+
+  // The screen turns on once the three blinks that answered Home have been shown.
+  if (screen == S_WAKING && blinksShown >= wakeAfterBlink) startConnecting();
 
   // Holding Home disconnects. A hold never also counts as a press.
   Button &home = buttons[B_HOME];
   if (home.down && !home.ignored && !homeHoldDone && now - homeDownAt >= HOLD_MS) {
     homeHoldDone = true;
     if (tvConnected) disconnectTv();
+    else if (screenDark()) laptop("already disconnected from the TV");
     else footer("Already disconnected");
   }
 

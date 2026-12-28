@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // Compiles and runs the C++ tests in tests/host/ on this computer, with g++ or clang++.
 // Set CXX to choose a compiler. Prints "skipped" and succeeds when none is found.
+// A test with stand-in headers of its own keeps them in tests/host/<name>/, beside
+// <name>_test.cpp. That folder is searched before the shared include folders.
 // Usage: node tools/host-tests.mjs
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -13,6 +15,13 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const TESTS = join(ROOT, "tests", "host");
 const FLAGS = ["-std=c++11", "-Wall", "-Wextra", "-Werror", "-I", join(ROOT, "esp32", "include"), "-I", join(ROOT, "esp32", "emulator", "include")];
+
+// The flags for one test file. Its own folder, if it has one, comes first, so a header
+// there is found ahead of a header with the same name in a shared folder.
+export function flagsFor(file) {
+  const own = join(TESTS, file.replace(/_test\.cpp$/, ""));
+  return existsSync(own) && statSync(own).isDirectory() ? ["-I", own, ...FLAGS] : FLAGS;
+}
 
 // PlatformIO's MinGW package, if it was installed for this repository or for the user.
 const MINGW = ["toolchain-gccmingw32", "bin", "g++.exe"];
@@ -47,7 +56,7 @@ export function runHostTests(compiler) {
   try {
     for (const file of readdirSync(TESTS).filter((name) => name.endsWith("_test.cpp")).sort()) {
       const exe = join(out, file.replace(/\.cpp$/, process.platform === "win32" ? ".exe" : ""));
-      const build = spawnSync(compiler, [...FLAGS, join(TESTS, file), "-o", exe], { encoding: "utf8", env });
+      const build = spawnSync(compiler, [...flagsFor(file), join(TESTS, file), "-o", exe], { encoding: "utf8", env });
       if (build.status !== 0 || !existsSync(exe)) {
         results.push({ file, ok: false, output: build.stderr || build.stdout });
         continue;

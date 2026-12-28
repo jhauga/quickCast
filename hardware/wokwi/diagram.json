@@ -21,17 +21,20 @@
     {"type": "wokwi-pushbutton", "id": "btnPreset3", "top": 576, "left": 192, "attrs": {"color": "purple", "label": "Preset 3 [3]", "key": "3"}},
     {"type": "wokwi-ili9341", "id": "tv", "top": 91, "left": 691, "rotate": 90, "attrs": {}},
     {"type": "wokwi-slide-potentiometer", "id": "battery", "top": 510, "left": 400, "attrs": {"travelLength": "30", "value": "800"}},
+    {"type": "wokwi-led", "id": "laptopLed", "top": 345, "left": 640, "attrs": {"color": "blue"}},
     {"type": "wokwi-text", "id": "noteRemote", "top": -78, "left": 0, "attrs": {"text": "REAL: the remote's 15 buttons.\nEach one joins its pin to GND."}},
     {"type": "wokwi-text", "id": "noteBoard", "top": 76, "left": 402, "attrs": {"text": "Stand-in board. The real remote uses\nan Adafruit ESP32-S3 Feather with\nthe same pin numbers."}},
-    {"type": "wokwi-text", "id": "noteTv", "top": 111, "left": 632, "attrs": {"text": "PRETEND: plays the laptop and the TV."}},
-    {"type": "wokwi-text", "id": "noteBattery", "top": 626, "left": 400, "attrs": {"text": "PRETEND: slide to change the battery level."}}
+    {"type": "wokwi-text", "id": "noteTv", "top": 91, "left": 700, "attrs": {"text": "PRETEND: plays the laptop and the TV.\nDark until Home is pressed."}},
+    {"type": "wokwi-text", "id": "noteBattery", "top": 626, "left": 400, "attrs": {"text": "PRETEND: slide to change the battery level."}},
+    {"type": "wokwi-text", "id": "noteLed", "top": 350, "left": 690, "attrs": {"text": "PRETEND: blinks when the laptop\ngets a key."}},
+    {"type": "wokwi-text", "id": "noteWires", "top": 415, "left": 640, "attrs": {"text": "The screen, the slider and the light are\nwired to the board too. Their wires are\nhidden to keep the picture clear."}}
   ],
   "connections": [
     ["esp:TX", "$serialMonitor:RX", "", []],
     ["esp:RX", "$serialMonitor:TX", "", []],
-    ["battery:VCC", "esp:3V3.2", "red", ["h-121", "*", "h-157"]],
+    ["battery:VCC", "esp:3V3.2", "", []],
     ["btnVolUp:1.r", "esp:38", "green", ["v-23", "h29", "v-318", "h262", "*", "h27"]],
-    ["battery:SIG", "esp:7", "orange", ["h-105", "*", "h-141"]],
+    ["battery:SIG", "esp:7", "", []],
     ["btnVolDown:1.r", "esp:39", "blue", ["v-39", "h237", "v-294", "h238", "*", "h19"]],
     ["btnHome:1.r", "esp:5", "gold", ["v-39", "h245", "*", "h-125"]],
     ["btnUp:1.r", "esp:18", "violet", ["v-31", "h157", "*", "h-117"]],
@@ -61,13 +64,15 @@
     ["btnBack:2.l", "btnVolDown:2.l", "black", ["h-20", "*", "h-20"]],
     ["btnVolDown:2.l", "btnPreset1:2.l", "black", ["h-20", "*", "h-20"]],
     ["btnPreset1:2.l", "esp:GND.1", "black", ["h-20", "v64", "h292", "*", "h-165"]],
-    ["battery:GND", "esp:GND.3", "black", ["h16", "*", "h100"]],
-    ["tv:CS", "esp:42", "gold", ["h-16", "*", "h44"]],
-    ["tv:D/C", "esp:41", "violet", ["h-24", "*", "h52"]],
-    ["tv:MOSI", "esp:40", "cyan", ["h-32", "*", "h60"]],
-    ["tv:SCK", "esp:21", "limegreen", ["h-40", "*", "h68"]],
-    ["tv:GND", "esp:GND.2", "black", ["h-48", "*", "h76"]],
-    ["tv:VCC", "esp:3V3.1", "red", ["h-64", "*", "v-89", "h-14"]]
+    ["battery:GND", "esp:GND.3", "", []],
+    ["tv:CS", "esp:42", "", []],
+    ["tv:D/C", "esp:41", "", []],
+    ["tv:MOSI", "esp:40", "", []],
+    ["tv:SCK", "esp:21", "", []],
+    ["tv:GND", "esp:GND.2", "", []],
+    ["tv:VCC", "esp:3V3.1", "", []],
+    ["laptopLed:A", "esp:2", "", []],
+    ["laptopLed:C", "esp:GND.4", "", []]
   ],
   "dependencies": {}
 }
