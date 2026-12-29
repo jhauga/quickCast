@@ -177,9 +177,9 @@ On Wokwi's free plan you can view and run the picture in VS Code, but not rearra
 
 ## From this model to the real remote
 
-Read this before wiring anything. The full build guide, with soldering and the case, comes later in the project.
+Read this before wiring anything. [Build the remote](../../docs/build-the-remote.md) is the full guide, with soldering and the case.
 
-**Not ready yet:** the program for the real remote has not been written. Wiring the buttons now lets you check your work, but the remote will not control anything until that program exists.
+**The real remote gets a different program.** The program in this model draws the pretend screen and has no Bluetooth, so it is not the one to put on the board. The real remote's program is in the `esp32` folder of this project. It sends each key to your laptop over Bluetooth, so the finished remote needs no cable to the laptop. [Program the remote](../../docs/program-the-remote.md) shows how to copy it onto the board and connect the remote. That program is written and builds, and has not run on a real board yet.
 
 ### Safety first
 

@@ -167,7 +167,7 @@ With `"filterBadge": true` the bookmarklet is taken to be a filter that shows a 
 | Actions | `lib/Actions.ahk` | Picks the action for where you are, and does it |
 | TV | `lib/Tv.ahk` | The startup flow, the note of the last TV, and disconnecting |
 | Operating system | `os/Os.ahk`, `os/Windows.ahk` | Connect, disconnect, display state, the TV's name, the TVs this laptop has cast to, default browser and setup-check readings |
-| Opening | `lib/Opener.ahk`, `lib/to-explorer-run.mjs` | Every page and program opens through `to-explorer` |
+| Opening | `lib/Opener.ahk`, `lib/to-explorer-run.mjs`, `lib/to-explorer-lib.mjs` | Every page and program opens through `to-explorer` |
 | Browser page | `lib/Browser.ahk` | Reads the address and title, and saves bookmarks |
 | Presets | `lib/Presets.ahk` | Runs the allowed steps with time limits |
 | Mouse mode | `lib/Mouse.ahk`, `lib/Overlay.ahk` | Moves the pointer, and shows the mouse mode note on top of every window |
@@ -177,6 +177,10 @@ With `"filterBadge": true` the bookmarklet is taken to be a filter that shows a 
 Options for `quickCast.ahk`: `--test-mode` turns test mode on for one run, `--windowed` shows a 960x540 window, `--dev` allows the WebView2 developer tools, `--self-test` runs the screen's self-test inside the real host, prints the result and exits, and `--screen-test` checks that the window shows the screen, prints the result and exits. A test run leaves a quickCast that is already running alone, and does not take the remote's keys from it. A normal start closes an older copy, as `#SingleInstance Force` would.
 
 WebView2 draws nothing while its controller is not visible, and `Screen.Create` makes the controller while the window is hidden, so `Screen.Show` and `Screen.Hide` set `IsVisible`. `--screen-test` opens the window on Home, copies it from the screen with `tools/screen-picture.ps1` (`Graphics.CopyFromScreen`), hides it, opens it again and copies it again. It fails if a picture is one flat color, which is what the window showed before `IsVisible` was set.
+
+`Opener.Run` starts `lib/to-explorer-run.mjs` with Node.js, a request file and a result file. The script only reads the request and writes the result. Its work, the argument check, the command line and the call to the `to-explorer` CLI, is in `lib/to-explorer-lib.mjs`, which the tests load. The script runs whenever Node reads it. It must not test whether it is the started script with `import.meta.url === pathToFileURL(process.argv[1]).href`: Node follows folder links for the first and leaves the second as typed, so behind a junction or a symlink the test is false, and the script ends with exit code 0, no result and no error. `tests/laptop.test.mjs` starts it through a link, and fails if such a test comes back.
+
+`node laptop/lib/to-explorer-run.mjs --check` plans opening `https://example.com/` with a config of its own, opens nothing, and prints `ok`, or the reason it cannot. The setup check's **to-explorer** line does the same through `Opener.Run` in a dry run (`Setup.ToExplorerItem`), with the config quickCast really uses, and needs attention with `a test run failed:` and the reason when that gives no result. It is skipped when the **Node.js** line already needs attention.
 
 The log is `%LOCALAPPDATA%\quickCast\quickcast.log`. The generated `to-explorer` config and the WebView2 profile are in the same folder.
 
@@ -374,6 +378,14 @@ Two faults showed, and both are fixed in 1.0.0-alpha.0.12.0:
 
 The owner's answers also added the step `toggleFullScreen`, as the example Preset 3, and the `filterBadge` field of `runBookmarklet`. Closing a tab with `Ctrl+W`, and `toggleFullScreen` on a playing episode, could not be tried without a browser window on the owner's screen, so both wait for the owner's next run.
 
+The owner ran a shorter test on 2026-12-28 with quickCast 1.0.0-alpha.0.13.0. This time the kit was not copied to the laptop: both computers reached one synced folder through a junction, and the laptop ran quickCast from there. **Home** connected the TV, and Preset 1 did not work. The laptop's log did not reach the shared folder, so what the laptop showed is not on record, and the cause was found by running `Opener.OpenUrl` in a dry run from three folders: through the junction it answered `to-explorer gave no result`, and from the synced folder's real path and from the project it worked. One fault, fixed in 1.0.0-alpha.0.13.1:
+
+| What happened | Why | Fix |
+| --- | --- | --- |
+| Preset 1 did not work. Through a junction, opening any page or program fails with `to-explorer gave no result`, whether the browser is open or not | `lib/to-explorer-run.mjs` did its work only if `import.meta.url` equalled `pathToFileURL(process.argv[1]).href`. Node follows links for the first and not for the second, so behind the junction the script ended with exit code 0 and wrote no result. The setup check passed **to-explorer** because its files were there | The script runs whenever Node reads it, and its work moved to `lib/to-explorer-lib.mjs`. The setup check's **to-explorer** line makes a test run |
+
+The fix was checked from the same three folders in a dry run, which opens nothing. A page opening on the laptop, and the rest of the new presets, wait for the owner's next run.
+
 ## Casting test
 
 This is the owner's check from `PLAN.md` section 9.1: whether a Netflix episode shows picture and sound on the TV while the laptop casts to it.
@@ -402,6 +414,8 @@ TODO: confirm that `powercfg /setacvalueindex` changes the lid setting without a
 TODO: confirm which screen the quickCast window should use when the laptop extends its desktop to the TV instead of mirroring it. It uses the main screen for now.
 
 TODO: confirm that the CI runner can start WebView2, then turn on the host self-test there (`QUICKCAST_SELF_TEST`).
+
+TODO: decide whether the scripts in `tools/` should stop testing `import.meta.url === pathToFileURL(process.argv[1]).href`. Eleven of them do. They are started from the project folder, where the test holds. Started through a link to the project, each would end at once with exit code 0, as `lib/to-explorer-run.mjs` did, and a check would seem to pass.
 
 TODO: run `hardware/wokwi/` on the Wokwi website and press all 15 buttons. It has been checked against the key map and played through on a desktop compiler by `tests/host/wokwi_sketch_test.cpp`, but not run on Wokwi.
 

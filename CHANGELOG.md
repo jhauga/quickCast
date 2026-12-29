@@ -2,9 +2,29 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.13.1] - 2026-12-28
+
+From the owner's second two-computer test, of 2026-12-28: Preset 1 did not work on the laptop.
+
+### Fixed
+
+- Pages and programs did not open when quickCast's folder was reached through a folder link, a junction or a symlink. Every open failed with `to-explorer gave no result`, whether the browser was open or not. `laptop/lib/to-explorer-run.mjs` did its work only if it found itself to be the script Node was started with, by comparing `import.meta.url` with `process.argv[1]`. Node follows links for the first and not for the second, so behind a link the script ended with exit code 0, no result and no error. It now runs whenever Node reads it.
+- The setup check passed its **to-explorer** line whenever the files were there, so it passed while nothing could open. The line now needs attention, with `a test run failed:` and the reason, when a test run gives no result.
+
+### Added
+
+- `laptop/lib/to-explorer-lib.mjs`: the argument check, the command line and the call to `to-explorer`, moved out of `to-explorer-run.mjs`, so the tests load it without starting anything.
+- `node laptop/lib/to-explorer-run.mjs --check`: plans opening a page with a config of its own, opens nothing, and prints `ok` or the reason it cannot. Started with no request, the script prints its usage and exits with 2.
+- `Setup.ToExplorerItem`: the setup check's test run, a dry run through `Opener.Run` with the config quickCast really uses. It is skipped when the **Node.js** line already needs attention.
+- Tests in `tests/laptop.test.mjs`: the script started as quickCast starts it, started from a copy laid out like the laptop's and reached through a junction, a refused request, the usage line, `--check`, and that the script holds no test of whether it is the started script. In `tests/ahk/run.ahk`: the setup check's line after a good test run, after a helper that gives no result, and without Node.js.
+
+### Changed
+
+- `docs/developers.md`: how the two helper files share the work and why the script has no test of the started script, `--check`, the setup check's test run, the result of the 2026-12-28 test, and a `TODO:` on the same test in the scripts under `tools/`, which are not changed here. `docs/set-up-the-laptop.md` says what the **to-explorer** line now tells you.
+
 ## [1.0.0-alpha.0.13.0] - 2026-12-28
 
-The browser demo in `hardware/wokwi/` now starts dark and shows the laptop receiving each key.
+The browser demo in `hardware/wokwi/` now starts dark and shows the laptop receiving each key. A new guide covers putting the program on the real remote and connecting it over Bluetooth.
 
 ### Added
 
@@ -13,16 +33,21 @@ The browser demo in `hardware/wokwi/` now starts dark and shows the laptop recei
 - `tests/host/wokwi_sketch_test.cpp`: the Wokwi sketch itself, unchanged, built on a desktop compiler against stand-ins for the Arduino core and the two Adafruit libraries in `tests/host/wokwi_sketch/`, and played through with 123 checks: the dark start, the light, every button, hold-to-disconnect, debounce, sleep and wake, every screen, drawing off the screen, and that `loop()` never waits. `node tools/host-tests.mjs` and the CI job run it.
 - A check of the demo's pretend parts in `npm run check:hardware`: every wire to the screen, the slider or the light is hidden and no button or GND wire is, every wire names a part in the picture, no pretend part is on a button's GPIO, the pins in the sketch match the picture, and the light reaches GND.
 - `tools/host-tests.mjs`: a test with a folder named after it, `tests/host/<name>/` beside `<name>_test.cpp`, gets that folder as its first include path, so it can bring stand-in headers of its own.
+- `docs/program-the-remote.md`, **Program the remote**: a plain-language guide to copying the remote's program onto the board with VS Code and PlatformIO IDE, running the first test on the bare board, pairing **quickCast Remote** with the laptop, checking the buttons with the key viewer, and the first press reaching quickCast. It opens by answering whether the remote needs a cable: it does not, the keys travel over Bluetooth, and the cable is for copying the program and for power. It is on the website's menu, in the guides lists of `README.md` and `docs/index.md`, and in the list of guides that `tests/docs.test.mjs` checks for the plain-language marker. Both programs were built here with the guide's commands. The steps that need a board have not been tried, and the guide says so.
 
 ### Changed
 
 - The Wokwi demo's screen starts dark and stays black until **Home** is pressed, and goes dark again when **Home** is held for 2 seconds or the **Disconnect** tile is chosen. Nothing is drawn while it is dark: the status bar and the battery level appear, up to date, when the screen turns on. Hints that were written on the dark screen go to the text panel.
 - The demo's picture shows only the wires a person would build: the 15 button wires and the black GND wire. The wires to the screen, the slider and the light are hidden with an empty colour, and a note in the picture says they are there. The screen's note says it is dark until Home is pressed.
 - `hardware/wokwi/README.md`: the dark start and the light, new rows under **Try these** and **If something goes wrong**, the text panel's new lines, and what was and was not verified. `docs/developers.md` says what `npm run check:hardware` and `npm run test:host` now cover.
+- `docs/build-the-remote.md`, `hardware/breadboard.md` and `docs/end-to-end-checklist.md` send the reader to **Program the remote** for copying the program and pairing. `esp32/README.md` points to it from its first lines.
+- `hardware/breadboard.md` says that the cable is the breadboard board's power, that any USB charger will do once the program is on the board, and that the keys reach the laptop over Bluetooth.
 
 ### Fixed
 
 - In the Wokwi sketch, `loop()` read the clock once and the code it called read it again. When the millisecond changed between the two readings, a timer fired at once: a **Home** tap could count as a 2 second hold, a release could put the remote to sleep, and connecting could finish instantly. The sketch now reads the clock once in each pass. This was found by reading the code, not seen on Wokwi, and the new test fails if it comes back.
+- `hardware/wokwi/README.md` said the program for the real remote had not been written. It now says that the real remote gets the program in `esp32/`, not the model's, and links to **Program the remote** and **Build the remote**.
+- The **Preset** line of `docs/end-to-end-checklist.md` described a preset the examples no longer have. It now says what the example Preset 1 does: the play bookmark opens and goes full screen.
 
 ## [1.0.0-alpha.0.12.0] - 2026-12-28
 

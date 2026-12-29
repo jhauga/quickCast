@@ -3,6 +3,8 @@
 
 The program that runs on the remote's board. It sends each button as a Bluetooth keyboard key, reports the battery level, and sleeps when not in use. What a key does is decided by the laptop, so changing an action never means reprogramming the remote.
 
+New to this? [Program the remote](../program-the-remote.md) covers the same ground in plain steps: installing the tools, copying the program to the board, pairing it, and the first button press.
+
 ## Versions
 
 | Part | Version | Why this one |

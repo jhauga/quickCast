@@ -56,7 +56,7 @@ Right-click the blue TV icon and choose **Setup check**. The quickCast screen op
 | Wireless display | The laptop cannot cast. Use an HDMI cable instead |
 | Bluetooth | Turn it on in **Settings**, **Bluetooth & devices**. The remote needs it |
 | Node.js | Repeat step 2, then restart quickCast |
-| to-explorer | Repeat step 3 |
+| to-explorer | Repeat step 3. quickCast also tries it out: it asks to-explorer to plan opening a page, and nothing opens. If that fails, the line ends with `a test run failed:` and the reason. Repeat step 3, then restart quickCast |
 | Default browser | Choose one in **Settings**, **Apps**, **Default apps** |
 | Closing the lid | See [Using the laptop closed](#using-the-laptop-closed) below |
 | Last TV | Connect once, as in step 6 |

@@ -324,6 +324,21 @@ if Setup.FindNode().found && FileExist(Paths.toExplorerCli) {
     result := Opener.OpenApp(Config.FindById(Config.apps, "notepad"))
     Check("a program on the app list goes through to-explorer (dry run)", result.ok, result.why)
     Opener.dryRun := false
+
+    ; The setup check tries to-explorer instead of only looking for its files.
+    item := Setup.ToExplorerItem(true)
+    Check("the setup check passes to-explorer after a test run", item["status"] = "pass" && InStr(item["detail"], "Version ") = 1, item["detail"])
+    Check("the setup check's test run puts dry run back as it was", !Opener.dryRun)
+    ; A helper that ends without a result, as the old one did behind a folder link.
+    realHelper := Paths.toExplorerRun
+    Paths.toExplorerRun := temp "\silent-helper.mjs"
+    FileAppend("// ends without writing a result`n", Paths.toExplorerRun, "UTF-8")
+    item := Setup.ToExplorerItem(true)
+    Check("the setup check fails to-explorer when its helper gives no result",
+        item["status"] = "fix" && InStr(item["detail"], "a test run failed: to-explorer gave no result"), item["detail"])
+    Check("a failed test run puts dry run back too", !Opener.dryRun)
+    Paths.toExplorerRun := realHelper
+    Check("without a usable Node.js the setup check does not try to-explorer", Setup.ToExplorerItem(false)["status"] = "pass")
 } else {
     FileAppend("# skipped the to-explorer checks: Node.js or to-explorer is missing`n", "*", "UTF-8")
 }

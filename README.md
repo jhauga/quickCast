@@ -45,9 +45,10 @@ Work through these in order:
 3. **Try every button on the laptop.** [docs/try-without-the-remote.md](docs/try-without-the-remote.md) runs the remote's own program on your laptop, with its 15 buttons in a window, so you can use quickCast as if the remote were in your hand.
 4. **Watch with a filter.** [docs/play-with-a-filter.md](docs/play-with-a-filter.md) adds a profanity filter to your web browser, and sets Preset 1 to open the episode you are up to full screen, Preset 2 to remember the episode playing, and Preset 3 to turn full screen on or off.
 5. **Test with your TV.** [docs/test-with-the-tv.md](docs/test-with-the-tv.md) tries quickCast on your TV with the on-screen remote: connecting, an episode full screen, disconnecting and the lid closed, with a short table for the results.
-6. **Build the remote.** [docs/build-the-remote.md](docs/build-the-remote.md) prints the case, tests the board, and solders and fits the parts. The wiring is in [hardware/wiring.md](hardware/wiring.md), battery safety in [hardware/power.md](hardware/power.md), and the case files in [hardware/case/](hardware/case/README.md). To try every button before anything goes into the case, [hardware/breadboard.md](hardware/breadboard.md) sets the buttons out on two breadboards. It uses a second board, which keeps the pin strips it needs and stays on the breadboards, so the board inside the remote stays thin enough for the case.
-7. **Check it all works.** [docs/end-to-end-checklist.md](docs/end-to-end-checklist.md) walks through one evening of normal use.
-8. **Keep the cheat sheet by the TV.** [docs/key-map-cheat-sheet.md](docs/key-map-cheat-sheet.md) prints on one page and shows what every button does.
+6. **Put the program on the remote.** [docs/program-the-remote.md](docs/program-the-remote.md) copies the remote's program onto the board through a USB cable, once, and connects the remote to the laptop over Bluetooth. After that the remote works with no cable.
+7. **Build the remote.** [docs/build-the-remote.md](docs/build-the-remote.md) prints the case, tests the board, and solders and fits the parts. The wiring is in [hardware/wiring.md](hardware/wiring.md), battery safety in [hardware/power.md](hardware/power.md), and the case files in [hardware/case/](hardware/case/README.md). To try every button before anything goes into the case, [hardware/breadboard.md](hardware/breadboard.md) sets the buttons out on two breadboards. It uses a second board, which keeps the pin strips it needs and stays on the breadboards, so the board inside the remote stays thin enough for the case.
+8. **Check it all works.** [docs/end-to-end-checklist.md](docs/end-to-end-checklist.md) walks through one evening of normal use.
+9. **Keep the cheat sheet by the TV.** [docs/key-map-cheat-sheet.md](docs/key-map-cheat-sheet.md) prints on one page and shows what every button does.
 
 ## If something goes wrong
 
@@ -64,6 +65,7 @@ The same guides are on the quickCast website, <https://jhauga.github.io/quickCas
 | [docs/try-without-the-remote.md](docs/try-without-the-remote.md) | Trying every button with the remote's own program, on the laptop, before buying parts |
 | [docs/test-with-the-tv.md](docs/test-with-the-tv.md) | Testing quickCast on your TV with the on-screen remote, before the real remote exists |
 | [docs/play-with-a-filter.md](docs/play-with-a-filter.md) | Playing the next episode of a show with one button, with a profanity filter, and running a bookmarklet from a preset |
+| [docs/program-the-remote.md](docs/program-the-remote.md) | Copying the remote's program onto the board, pairing the remote over Bluetooth, and the first button press |
 | [docs/build-the-remote.md](docs/build-the-remote.md) | Printing the case, testing the board, soldering and putting the remote together |
 | [docs/end-to-end-checklist.md](docs/end-to-end-checklist.md) | One evening of normal use, to prove it all works |
 | [docs/key-map-cheat-sheet.md](docs/key-map-cheat-sheet.md) | What every button does, on one printable page |

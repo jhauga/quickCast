@@ -61,14 +61,7 @@ class Setup {
             : node.found ? "Version " node.version " is too old. Install 18.17 or newer from nodejs.org"
             : "Not found. Install it from nodejs.org, then restart quickCast"))
 
-        toExplorer := FileExist(Paths.toExplorerCli)
-        version := ""
-        if toExplorer {
-            loaded := Store.Load(Paths.root "\node_modules\to-explorer\package.json")
-            version := loaded.ok ? loaded.data["version"] : ""
-        }
-        items.Push(Setup.Item("toExplorer", "to-explorer", toExplorer ? "pass" : "fix",
-            toExplorer ? "Version " version : "Not installed. Run npm install in the quickCast folder"))
+        items.Push(Setup.ToExplorerItem(nodeOk))
 
         browser := Opener.browser
         items.Push(Setup.Item("defaultBrowser", "Default browser", browser.exeName != "" ? "pass" : "fix",
@@ -81,6 +74,33 @@ class Setup {
         items.Push(Setup.Item("lastTv", "Last TV", name != "" ? "pass" : "info",
             name != "" ? name : "None noted yet. Connect once with Windows key + K"))
         return items
+    }
+
+    ; to-explorer passes only after a test run: quickCast asks it to plan opening a page, the
+    ; way it opens every page, and nothing opens. The files being there is not enough, as the
+    ; helper can be in place and still give no result. Without a usable Node.js there is
+    ; nothing to run, and the Node.js line already says so.
+    static TEST_PAGE := "https://example.com/"
+
+    static ToExplorerItem(nodeOk) {
+        if !FileExist(Paths.toExplorerCli)
+            return Setup.Item("toExplorer", "to-explorer", "fix", "Not installed. Run npm install in the quickCast folder")
+        loaded := Store.Load(Paths.root "\node_modules\to-explorer\package.json")
+        version := "Version " (loaded.ok ? loaded.data["version"] : "")
+        if !nodeOk
+            return Setup.Item("toExplorer", "to-explorer", "pass", version)
+        result := { ok: false, why: "" }
+        was := Opener.dryRun
+        Opener.dryRun := true
+        try
+            result := Opener.Run(["--chrome", Setup.TEST_PAGE], 10)
+        catch as e
+            result := { ok: false, why: e.Message }
+        finally
+            Opener.dryRun := was
+        if result.ok
+            return Setup.Item("toExplorer", "to-explorer", "pass", version)
+        return Setup.Item("toExplorer", "to-explorer", "fix", version ", but a test run failed: " result.why)
     }
 
     static LidItem() {

@@ -93,11 +93,13 @@ Two more wires finish the job: one from the board's `GND` pin to the ground rail
 
 ## 4. Try it
 
-1. Plug the USB cable into the board and the laptop.
-2. Copy the remote's program to the board and pair **quickCast Remote** in Windows, as [the firmware guide](../esp32/README.md) describes.
+1. Plug the USB cable into the board and the computer that has the quickCast folder.
+2. Copy the remote's program to the board and pair **quickCast Remote** with the laptop, as [Program the remote](../program-the-remote.md) describes.
 3. Close quickCast and open `tools/firmware/key-viewer.ahk`. Press each button in turn. Each press should list that button's key, from the table in [the wiring guide](wiring.md).
 
-When you build the remote, pull the buttons out for it and leave the board on the breadboards. It has no battery, so it is off whenever its USB cable is unplugged. Windows pairs each board on its own, so it lists two devices named **quickCast Remote**. Remove the breadboard one in **Settings**, **Bluetooth & devices** if that gets confusing, and pair it again when you next use it.
+The cable is this board's power, because it has no battery. Once the program is on the board, the cable can go to any USB charger: the keys reach the laptop over Bluetooth, not through the cable. So the breadboards can sit across the room from the laptop.
+
+When you build the remote, pull the buttons out for it and leave the board on the breadboards. It is off whenever its USB cable is unplugged. Windows pairs each board on its own, so it lists two devices named **quickCast Remote**. Remove the breadboard one in **Settings**, **Bluetooth & devices** if that gets confusing, and pair it again when you next use it.
 
 TODO: record the result of the breadboard test in `docs/developers.md`, under **Firmware results**.
 

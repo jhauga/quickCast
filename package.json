@@ -1,6 +1,6 @@
 {
   "name": "quickcast",
-  "version": "1.0.0-alpha.0.13.0",
+  "version": "1.0.0-alpha.0.13.1",
   "private": true,
   "description": "Connect a laptop to a TV with one button on a remote you build yourself.",
   "license": "MIT",

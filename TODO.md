@@ -504,6 +504,68 @@ a check and a test, so it is a minor version update, applied on 2026-12-28 from
   parts, and no wire should show except the button wires and the black wire. Report
   anything that differs from the guide
 
+## Phase 24: Program the Remote, and a Shorter Two-Computer Test
+
+Asked by the owner on 2026-12-28, ahead of the first test with the real remote: a
+plain-language guide for copying the program onto the board and getting the remote
+working, a plain answer to whether the remote needs a cable, and the two-computer test
+cut down to one use case with a new set of presets. The owner named
+`1.0.0-alpha.0.13.0` as the version this belongs to, so it applies no version update, and
+its tracked changes are recorded under that version in `CHANGELOG.md`. Nothing in the
+laptop program or the remote's program changed. Its items are listed here only.
+
+- [x] `docs/program-the-remote.md`: the tools, PlatformIO's terminal, the first test on
+  the bare board, the remote's program, pairing, the key viewer and the first press, with
+  what to expect day to day and what to do when a step fails
+- [x] The guide's links: the website's menu, `README.md`, `docs/index.md`,
+  `docs/build-the-remote.md`, `hardware/breadboard.md`, `esp32/README.md` and
+  `docs/end-to-end-checklist.md`, and the website's copies
+- [x] Fault in a guide: `hardware/wokwi/README.md` said the real remote's program had not
+  been written
+- [x] The two-computer test in `.user-tests/`, which Git ignores: three presets from the
+  steps quickCast already has, a short instruction for one use case, a new feedback
+  file, and a kit that keeps the laptop's presets and filter in step with the
+  controller's
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run check` and
+  `check-steps.mjs` pass, and `pio run -d esp32 -e remote -e first-test` builds
+  - Not run: anything with a board, a browser window, a key press or the TV. The guide's
+    steps with the board follow the tools' instructions and the program's code
+- [ ] Owner: run the short two-computer test in `.user-tests/two-computer-test/` and fill
+  in its feedback file
+- [ ] Owner: when the board arrives, work through `docs/program-the-remote.md` and report
+  each step that differs from what the guide says. Its two `TODO:` lines, and the ones
+  under **Firmware results** in `docs/developers.md`, are filled in from that run
+
+## Phase 25: Opening Pages Behind a Folder Link
+
+From the owner's second two-computer test, on 2026-12-28, with the kit in a folder that
+both computers reach through a junction into a synced drive: **Home** connected the TV
+and Preset 1 did not work. The laptop's log did not reach the shared folder, so the
+fault was found by reproducing it. Version update: patch, `1.0.0-alpha.0.13.0` to
+`1.0.0-alpha.0.13.1`. Its items are listed here only.
+
+- [x] Fault in quickCast: `laptop/lib/to-explorer-run.mjs` ended with no result and no
+  error when quickCast's folder was reached through a junction or a symlink, so nothing
+  opened. It now runs whenever Node reads it, and its work is in
+  `laptop/lib/to-explorer-lib.mjs`
+- [x] Fault in quickCast: the setup check passed **to-explorer** while nothing could
+  open. `Setup.ToExplorerItem` makes a test run, a dry run that opens nothing
+- [x] `node laptop/lib/to-explorer-run.mjs --check`, for a check from a script
+- [x] Tests that would have caught it: the script started through a junction from a copy
+  laid out like the laptop's, and the setup check's line with a helper that gives no
+  result
+- [x] The test's own files in `.user-tests/`, which Git ignores: the laptop's check tries
+  opening a page, stopping the laptop collects its logs, the step checker finds the
+  project from inside the shared folder, and the instruction describes the shared folder
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run check` and
+  `check-steps.mjs` pass. A dry run of `Opener.OpenUrl` from the kit through the
+  junction fails before the fix and passes after it
+  - Not run: a page opening on the laptop, a key press or the TV. The dry run plans the
+    page and opens nothing
+- [ ] Owner: run the short two-computer test again and fill in its feedback file
+- [ ] Decide on the same test of the started script in the 11 scripts under `tools/`. It
+  is a `TODO:` in `docs/developers.md`
+
 ## Complete
 
 > 81 earlier items in `TODO-archive.md`, newest last.

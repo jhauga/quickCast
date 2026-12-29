@@ -45,9 +45,10 @@ Work through them in this order:
 3. [Try without the remote](try-without-the-remote.md): use every button of the remote in a window on the laptop, before buying parts.
 4. [Play with a filter](play-with-a-filter.md): one button opens the episode you are up to, full screen, with a profanity filter in your web browser.
 5. [Test with the TV](test-with-the-tv.md): connect to your TV, play an episode and disconnect with the on-screen remote, and note the results.
-6. [Build the remote](build-the-remote.md): print the case, test the board, solder the buttons and put it together.
-7. [End-to-end checklist](end-to-end-checklist.md): one evening of normal use, to prove it all works.
-8. [Cheat sheet](key-map-cheat-sheet.md): what every button does, on one printable page.
+6. [Program the remote](program-the-remote.md): copy the remote's program onto the board through a USB cable, once, then connect it to the laptop over Bluetooth. After that it works with no cable.
+7. [Build the remote](build-the-remote.md): print the case, test the board, solder the buttons and put it together.
+8. [End-to-end checklist](end-to-end-checklist.md): one evening of normal use, to prove it all works.
+9. [Cheat sheet](key-map-cheat-sheet.md): what every button does, on one printable page.
 
 The hardware guides: [parts list](hardware/parts-list.md), [wiring](hardware/wiring.md), [breadboard layout](hardware/breadboard.md), [power and battery safety](hardware/power.md), [printable case](hardware/case/README.md) and [the remote's program](esp32/README.md).
 

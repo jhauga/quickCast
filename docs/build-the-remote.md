@@ -49,8 +49,8 @@ TODO: record how the test piece and the first print fitted, and any value change
 
 This finds a bad board or a Bluetooth problem before any work is done on it. Nothing is soldered yet.
 
-1. Copy the first test to the board and run it, as [the firmware guide](esp32/README.md) describes under **First test on the bare board**. Windows should see `F13`, `F24`, Play/Pause and the battery level. **Stop here if any of them fails,** and report it.
-2. Copy the real program to the board, as the same guide describes, and pair **quickCast Remote** in Windows.
+1. Copy the first test to the board and run it, as steps 1 to 4 of [Program the remote](program-the-remote.md) describe. Windows should see `F13`, `F24`, Play/Pause and the battery level. **Stop here if any of them fails,** and report it.
+2. Copy the real program to the board and pair **quickCast Remote** in Windows, as steps 5 and 6 of the same guide describe.
 3. Check every pin without soldering. Close quickCast and open `tools/firmware/key-viewer.ahk`. Push one end of a jumper wire into a hole printed `GND`, and touch its other end to each button's pin in turn, using the table in [the wiring guide](hardware/wiring.md). Each touch should list that button's key in the key viewer.
 4. To try the real buttons too, before they are soldered into the case, set them out on two breadboards with a second board, as [the breadboard guide](hardware/breadboard.md) shows. This is optional. The second board gets pin strips and stays on the breadboards. **Never solder pin strips to the board for the remote:** the case has no room for them.
 
@@ -113,7 +113,7 @@ No screw reaches the battery: every screw is at least 2 mm from the battery spac
 ## 7. Test it
 
 1. Plug in the USB-C cable to charge. The yellow `CHG` light glows while charging.
-2. Unplug the cable and switch the remote on.
+2. Unplug the cable and switch the remote on. It needs no cable to work: its keys reach the laptop over Bluetooth.
 3. Work through [the end-to-end checklist](end-to-end-checklist.md) on battery power.
 
 ## If something goes wrong
