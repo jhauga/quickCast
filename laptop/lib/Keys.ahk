@@ -1,6 +1,11 @@
 ; Turns the remote's keys into button events: down, repeat, up, press and hold.
-; A button with a hold action (Home) acts on release for a press, or once the
-; hold time passes, so a hold never also runs the press action.
+; Where the laptop is, and so whether the button has a hold, is read once, when the
+; button goes down. A button with a hold there acts on release for a press, or once
+; its hold time passes, so a hold never also runs the press action, and it does not
+; repeat. Home's hold time is settings.homeHoldMs.
+; Reading where the laptop is can take longer than a tap, as the address of the page in
+; front is read from the browser. So a button counts as down before that reading
+; starts, and a release that arrives during it is kept and acted on once it ends.
 ; Hotkeys have no * prefix: F23 sent with Windows + Shift by a Copilot key does
 ; not match, so it never runs Preset 2. The $ prefix stops quickCast's own key
 ; presses from triggering its hotkeys.
@@ -8,6 +13,7 @@
 class Keys {
     static state := Map()
     static sink := ""
+    static planner := ""
     static testModeOn := false
     static polling := Map()
 
@@ -15,14 +21,16 @@ class Keys {
     static TEST_KEYS := Map("up", "Up", "down", "Down", "left", "Left", "right", "Right",
         "ok", "Enter", "back", "Backspace", "home", "h", "mouse", "m", "bookmark", "b",
         "preset1", "1", "preset2", "2", "preset3", "3", "playPause", "p",
-        "volumeUp", "PgUp", "volumeDown", "PgDn")
+        "close", "PgUp", "minimize", "PgDn")
 
-    ; sink is called as sink(buttonId, kind).
-    static Init(sink) {
+    ; sink is called as sink(buttonId, kind, where). planner(buttonId) returns {where,
+    ; holdMs}, with holdMs 0 for no hold. Without a planner, the key map's hold is used.
+    static Init(sink, planner := "") {
         Keys.sink := sink
+        Keys.planner := IsObject(planner) ? planner : (id) => { where: "", holdMs: Keys.HasHold(id) ? Config.settings["homeHoldMs"] : 0 }
         Keys.state := Map()
         for id in Config.buttonOrder
-            Keys.state[id] := { down: false, held: false, timer: "" }
+            Keys.state[id] := { down: false, held: false, timer: "", where: "", holdMs: 0, planned: false, released: false }
     }
 
     static Register() {
@@ -51,16 +59,33 @@ class Keys {
             return
         s := Keys.state[id]
         if s.down {
-            if !Keys.HasHold(id)
-                Keys.sink.Call(id, "repeat")
+            if s.planned && !s.holdMs
+                Keys.sink.Call(id, "repeat", s.where)
             return
         }
-        s.down := true, s.held := false
-        if Keys.HasHold(id) {
+        s.down := true, s.held := false, s.planned := false, s.released := false
+        try plan := Keys.planner.Call(id)
+        catch as e {
+            s.down := false
+            throw e
+        }
+        s.where := plan.where, s.holdMs := plan.holdMs, s.planned := true
+        if s.released {
+            ; Let go while the place was being read: a tap, never a hold.
+            s.down := false, s.released := false
+            if s.holdMs {
+                Keys.sink.Call(id, "press", s.where)
+            } else {
+                Keys.sink.Call(id, "down", s.where)
+                Keys.sink.Call(id, "up", s.where)
+            }
+            return
+        }
+        if s.holdMs {
             s.timer := ObjBindMethod(Keys, "HoldReached", id)
-            SetTimer(s.timer, -Config.settings["homeHoldMs"])
+            SetTimer(s.timer, -s.holdMs)
         } else {
-            Keys.sink.Call(id, "down")
+            Keys.sink.Call(id, "down", s.where)
         }
     }
 
@@ -70,16 +95,20 @@ class Keys {
         s := Keys.state[id]
         if !s.down
             return
+        if !s.planned {
+            s.released := true
+            return
+        }
         s.down := false
         if s.timer != "" {
             SetTimer(s.timer, 0)
             s.timer := ""
         }
-        if Keys.HasHold(id) {
+        if s.holdMs {
             if !s.held
-                Keys.sink.Call(id, "press")
+                Keys.sink.Call(id, "press", s.where)
         } else {
-            Keys.sink.Call(id, "up")
+            Keys.sink.Call(id, "up", s.where)
         }
     }
 
@@ -89,7 +118,7 @@ class Keys {
         if !s.down
             return
         s.held := true
-        Keys.sink.Call(id, "hold")
+        Keys.sink.Call(id, "hold", s.where)
     }
 
     static SetTestMode(on) {
@@ -121,7 +150,8 @@ class Keys {
         for id, s in Keys.state {
             if s.timer != ""
                 SetTimer(s.timer, 0)
-            s.down := false, s.held := false, s.timer := ""
+            s.down := false, s.held := false, s.timer := "", s.where := "", s.holdMs := 0
+            s.planned := false, s.released := false
         }
     }
 }

@@ -21,7 +21,7 @@ export const GRID = [
   [null, "left", "ok", "right", null],
   [null, null, "down", null, null],
   ["back", null, null, null, "bookmark"],
-  ["volumeDown", null, "playPause", null, "volumeUp"],
+  ["minimize", null, "playPause", null, "close"],
   ["preset1", null, "preset2", null, "preset3"],
 ];
 

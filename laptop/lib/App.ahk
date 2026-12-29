@@ -3,6 +3,7 @@
 ; window instead of full screen, --dev allows developer tools, --self-test
 ; runs the screen's own checks, prints the result and exits, and --screen-test
 ; copies the shown window from the screen twice, prints the result and exits.
+; --off-screen, with --self-test, puts the test window past the edge of every monitor.
 ; A test run leaves a running quickCast and its remote keys alone.
 
 class App {
@@ -12,6 +13,8 @@ class App {
     static forceTest := false
     static selfTest := false
     static screenTest := false
+    static offScreen := false
+    static starting := false
 
     static Start(args) {
         for arg in args {
@@ -21,11 +24,13 @@ class App {
                 case "--test-mode": App.forceTest := true
                 case "--self-test": App.selfTest := true, App.windowed := true
                 case "--screen-test": App.screenTest := true, App.windowed := true
+                case "--off-screen": App.offScreen := true
             }
         }
         if !App.IsTestRun()
             App.CloseOlderCopy()
         Paths.Init()
+        App.starting := true
         OnError(ObjBindMethod(App, "OnUnexpected"))
         Log.Write("starting")
         package := Store.Load(Paths.root "\package.json")
@@ -44,20 +49,21 @@ class App {
             Config.problems.Push(e.Message)
 
         Overlays.Init()
-        Keys.Init(ObjBindMethod(Actions, "Event"))
+        Keys.Init(ObjBindMethod(Actions, "Event"), ObjBindMethod(Actions, "Plan"))
         if !App.IsTestRun()
             Keys.Register()
         Keys.SetTestMode(App.forceTest || Json.IsTrue(Config.settings["testMode"]))
         App.Tray()
         OnExit(ObjBindMethod(App, "OnExitApp"))
 
-        try Screen.Create(App.windowed)
+        try Screen.Create(App.windowed, App.selfTest && App.offScreen)
         catch as e
             App.Fail("The quickCast screen could not start. WebView2 may be missing: " e.Message)
 
         Tv.Update(Os.DisplayState())   ; notes the TV if quickCast starts while casting
         SetTimer(ObjBindMethod(Tv, "Poll"), 2000)
         SetTimer(ObjBindMethod(BrowserPage, "Track"), 2000)
+        App.starting := false
         Log.Write("ready on " Os.name)
 
         if App.IsTestRun() {
@@ -101,8 +107,15 @@ class App {
     static Out(text) => FileAppend(text "`n", "*", "UTF-8")
 
     ; A dialog cannot be answered with the remote, so errors are logged and shown as a note.
+    ; An error while starting is different: the start would end there, and a copy with no
+    ; buttons and no screen would stay running. So quickCast says why and closes.
     static OnUnexpected(e, mode) {
         Log.Write("error: " e.Message " (" e.What ", " e.File ", line " e.Line ")")
+        if App.starting {
+            App.starting := false
+            SplitPath(e.File, &file)
+            App.Fail("quickCast could not start: " e.Message " (" file ", line " e.Line ")")
+        }
         if App.IsTestRun() {
             App.Out(App.TestName() ": error: " e.Message " (" e.What ", line " e.Line ")")
             ExitApp(2)
@@ -160,6 +173,7 @@ class App {
         switch msg["type"] {
             case "ready":
                 Screen.OnReady()
+                Streams.OnScreenReady()
                 if App.selfTest
                     App.StartSelfTest()
                 if App.screenTest
@@ -209,6 +223,23 @@ class App {
                 App.Later(() => Tv.PickAnother() && App.ConnectAndShow())
             case "disconnectTv":
                 App.Later(() => Tv.Disconnect())
+            case "openStream":
+                id := msg["id"]
+                App.Later(() => Streams.Open(id))
+            case "closeStream":
+                Streams.Close(msg["id"])
+            case "saveButton":
+                if (problem := ButtonMap.Save(msg["place"], msg["button"], msg["slot"], msg["action"])) != ""
+                    Note(problem, 8000)
+                Screen.SendState()
+            case "restoreButton":
+                if (problem := ButtonMap.Restore(msg["place"], msg["button"])) != ""
+                    Note(problem, 8000)
+                Screen.SendState()
+            case "restoreButtons":
+                if (problem := ButtonMap.RestoreAll()) != ""
+                    Note(problem, 8000)
+                Screen.SendState()
             case "continueOnLaptop":
                 Tv.SetPhase("idle")
                 Screen.Go("home")
@@ -318,6 +349,8 @@ class App {
             "presets", Config.presets,
             "buttons", buttons,
             "programs", programs,
+            "streams", Streams.State(),
+            "buttonPlaces", ButtonMap.State(),
             "problems", Config.problems)
     }
 

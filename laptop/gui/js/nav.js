@@ -30,8 +30,19 @@ export function move(rows, focus, direction) {
   if (direction === "left") return { row, col: Math.max(0, col - 1) };
   if (direction === "right") return { row, col: Math.min(rows[row].items.length - 1, col + 1) };
   const step = direction === "up" ? -1 : 1;
+  const from = rows[row].items[col];
   for (let r = row + step; r >= 0 && r < rows.length; r += step) {
-    if (rows[r].items.length) return { row: r, col: Math.min(col, rows[r].items.length - 1) };
+    const items = rows[r].items;
+    if (!items.length) continue;
+    // Items that carry a position, x, go to the nearest one above or below, the leftmost on a tie.
+    if (from?.x !== undefined && items.every((item) => item.x !== undefined)) {
+      let best = 0;
+      items.forEach((item, c) => {
+        if (Math.abs(item.x - from.x) < Math.abs(items[best].x - from.x)) best = c;
+      });
+      return { row: r, col: best };
+    }
+    return { row: r, col: Math.min(col, items.length - 1) };
   }
   return current;
 }

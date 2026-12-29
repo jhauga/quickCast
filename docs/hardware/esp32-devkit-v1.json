@@ -1,0 +1,96 @@
+{
+  "board": "ESP32 dev board with an ESP-WROOM-32 module, 30 pins in two rows of 15, the ESP32 DevKit V1 layout",
+  "sources": {
+    "pinOrder": "ELEGOO's picture of its USB-C ESP-32 board, the picture headed 'Connection:' at https://us.elegoo.com/products/elegoo-esp-32-super-starter-kit, read 2026-12-29: 15 pins in each row, printed in the order below from the USB-C end, a SILABS CP2102 USB chip, and BOOT and EN buttons beside the USB-C socket",
+    "gpioNumbers": "ELEGOO wiki, 'First Look at the ESP32', https://wiki.elegoo.com/en/Robots&Kits/preparation/first-look-esp32, read 2026-12-29: the drawing esp32_devkit_pinout.png gives the same 30 printed labels in the same order, with the GPIO behind each one",
+    "gpio": "Espressif, ESP-IDF GPIO reference for the ESP32, https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html, read 2026-12-29: 'GPIO34-39 can only be set as input mode and do not have software-enabled pullup or pulldown functions', 'Only pins that support both input & output have integrated pull-up and pull-down resistors', and 'TXD & RXD are usually used for flashing and debugging'",
+    "module": "Espressif, ESP32-WROOM-32E and ESP32-WROOM-32UE datasheet v2.1, https://documentation.espressif.com/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf, read 2026-12-29: 'Pins GPIO6 to GPIO11 ... are connected to the SPI flash integrated on the module', and the strapping pins are GPIO0, GPIO2, MTDI (GPIO12), MTDO (GPIO15) and GPIO5. IO16 is taken only in the variants with PSRAM",
+    "rowSpacing": "Seen with the board pressed into one breadboard on 2026-12-29: about one free hole beside each row, which puts the two rows 9 holes apart (22.86 mm). To confirm: the pins of both rows go into columns b and i, and a and j stay free",
+    "overhang": "From the drawing at the ELEGOO wiki page above, scaled by its own pin spacing: about 9.8 mm from the USB end to the first pins, and 6.2 mm from the last pins to the far end. Rounded up to whole holes here, so the drawing never puts a part under the board"
+  },
+  "units": "mm. x runs from the USB end (0) to the far end. y runs from the row that starts with VIN (0) to the row that starts with 3V3. The width is drawn so the hole beside each row stays free",
+  "outline": { "length": 53.34, "width": 25.4 },
+  "headers": {
+    "vin": {
+      "y": 1.27,
+      "firstX": 10.16,
+      "pitch": 2.54,
+      "pins": [
+        { "signal": "VIN", "printed": "VIN" },
+        { "signal": "GND", "printed": "GND" },
+        { "signal": "D13", "printed": "D13", "gpio": 13 },
+        { "signal": "D12", "printed": "D12", "gpio": 12 },
+        { "signal": "D14", "printed": "D14", "gpio": 14 },
+        { "signal": "D27", "printed": "D27", "gpio": 27 },
+        { "signal": "D26", "printed": "D26", "gpio": 26 },
+        { "signal": "D25", "printed": "D25", "gpio": 25 },
+        { "signal": "D33", "printed": "D33", "gpio": 33 },
+        { "signal": "D32", "printed": "D32", "gpio": 32 },
+        { "signal": "D35", "printed": "D35", "gpio": 35 },
+        { "signal": "D34", "printed": "D34", "gpio": 34 },
+        { "signal": "VN", "printed": "VN", "gpio": 39 },
+        { "signal": "VP", "printed": "VP", "gpio": 36 },
+        { "signal": "EN", "printed": "EN" }
+      ]
+    },
+    "3v3": {
+      "y": 24.13,
+      "firstX": 10.16,
+      "pitch": 2.54,
+      "pins": [
+        { "signal": "3V3", "printed": "3V3" },
+        { "signal": "GND", "printed": "GND" },
+        { "signal": "D15", "printed": "D15", "gpio": 15 },
+        { "signal": "D2", "printed": "D2", "gpio": 2 },
+        { "signal": "D4", "printed": "D4", "gpio": 4 },
+        { "signal": "RX2", "printed": "RX2", "gpio": 16 },
+        { "signal": "TX2", "printed": "TX2", "gpio": 17 },
+        { "signal": "D5", "printed": "D5", "gpio": 5 },
+        { "signal": "D18", "printed": "D18", "gpio": 18 },
+        { "signal": "D19", "printed": "D19", "gpio": 19 },
+        { "signal": "D21", "printed": "D21", "gpio": 21 },
+        { "signal": "RX0", "printed": "RX0", "gpio": 3 },
+        { "signal": "TX0", "printed": "TX0", "gpio": 1 },
+        { "signal": "D22", "printed": "D22", "gpio": 22 },
+        { "signal": "D23", "printed": "D23", "gpio": 23 }
+      ]
+    }
+  },
+  "noPullUp": {
+    "pins": [34, 35, 36, 37, 38, 39],
+    "reason": "input only, with no pull-up inside the chip",
+    "source": "gpio"
+  },
+  "reservedPins": [
+    { "pin": 0, "reason": "read while the chip starts: the BOOT button", "source": "module" },
+    { "pin": 1, "reason": "TX0, the USB serial port that copies the program", "source": "gpio" },
+    { "pin": 2, "reason": "read while the chip starts", "source": "module" },
+    { "pin": 3, "reason": "RX0, the USB serial port that copies the program", "source": "gpio" },
+    { "pin": 5, "reason": "read while the chip starts", "source": "module" },
+    { "pin": 6, "reason": "the module's flash memory", "source": "module" },
+    { "pin": 7, "reason": "the module's flash memory", "source": "module" },
+    { "pin": 8, "reason": "the module's flash memory", "source": "module" },
+    { "pin": 9, "reason": "the module's flash memory", "source": "module" },
+    { "pin": 10, "reason": "the module's flash memory", "source": "module" },
+    { "pin": 11, "reason": "the module's flash memory", "source": "module" },
+    { "pin": 12, "reason": "read while the chip starts: it sets the flash memory's voltage", "source": "module" },
+    { "pin": 15, "reason": "read while the chip starts", "source": "module" }
+  ],
+  "buttons": {
+    "up": "D13",
+    "down": "D14",
+    "left": "D27",
+    "right": "D26",
+    "ok": "D25",
+    "back": "D33",
+    "home": "D32",
+    "mouse": "D23",
+    "bookmark": "D22",
+    "preset1": "D21",
+    "preset2": "D19",
+    "preset3": "D18",
+    "playPause": "TX2",
+    "close": "RX2",
+    "minimize": "D4"
+  }
+}

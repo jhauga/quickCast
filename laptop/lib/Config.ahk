@@ -1,5 +1,5 @@
-; Loads config/ into memory. The key map and programs.json are shared files.
-; settings, apps, bookmarks and presets are personal files, created from
+; Loads config/ into memory. The key map, programs.json and services.json are shared files.
+; settings, apps, bookmarks, presets and buttons are personal files, created from
 ; config/examples/ on first run.
 
 class Config {
@@ -11,9 +11,10 @@ class Config {
     static apps := []
     static bookmarks := []
     static presets := []
+    static custom := Map()       ; place -> button id -> {press, hold, holdMs}, from buttons.json
     static problems := []        ; messages to show on screen
 
-    static PERSONAL := ["settings", "apps", "bookmarks", "presets"]
+    static PERSONAL := ["settings", "apps", "bookmarks", "presets", "buttons"]
 
     static Path(name) => Paths.config "\" name ".json"
 
@@ -48,6 +49,20 @@ class Config {
             Config.problems.Push("programs.json " programs.error ". Buttons use their usual actions.")
         }
 
+        ; AutoHotkey reads names without regard to case, so a variable named services here
+        ; would hide the Services class for the whole function.
+        Services.Use([], Map())
+        loaded := Store.Load(Config.Path("services"))
+        if loaded.ok {
+            errors := Validate.Services(loaded.data)
+            if errors.Length
+                Config.problems.Push("services.json: " errors[1] ". The video buttons press no keys.")
+            else
+                Services.Use(loaded.data["services"], loaded.data["general"])
+        } else {
+            Config.problems.Push("services.json " (loaded.missing ? "is missing" : loaded.error) ". The video buttons press no keys.")
+        }
+
         for name in Config.PERSONAL
             Config.LoadPersonal(name)
         return true
@@ -80,6 +95,7 @@ class Config {
             case "apps": Config.apps := data["apps"]
             case "bookmarks": Config.bookmarks := data["bookmarks"]
             case "presets": Config.presets := data["presets"]
+            case "buttons": Config.custom := data["places"]
         }
     }
 
@@ -89,6 +105,8 @@ class Config {
                 return Map("displayMode", "automatic", "afterConnect", "home", "homeHoldMs", 2000,
                     "connectTimeoutSeconds", 30, "mouse", Map("speed", 12, "fastAfterMs", 800),
                     "testMode", Json.False, "lastTv", Json.Null, "restore", Map())
+            case "buttons":
+                return Map("places", Map())
             default:
                 return Map(name, [])
         }
@@ -100,6 +118,7 @@ class Config {
             case "apps": data := Map("apps", Config.apps)
             case "bookmarks": data := Map("bookmarks", Config.bookmarks)
             case "presets": data := Map("presets", Config.presets)
+            case "buttons": data := Map("places", Config.custom)
         }
         Store.Save(Config.Path(name), data)
     }

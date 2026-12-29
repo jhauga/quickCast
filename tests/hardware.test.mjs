@@ -8,16 +8,28 @@ import {
   WOKWI_DIR,
   boardPins,
   checkBoard,
+  checkDevBoard,
   checkDiagram,
   checkPretendParts,
   checkSketch,
   checkWokwiReadme,
+  devBoardKeymap,
   fillGenerated,
   loadBoard,
+  loadDevBoard,
   sketchButtons,
   sketchPins,
 } from "../tools/lib/hardware.mjs";
-import { BREADBOARD_GENERATED, MAX_WIRE_MM, breadboardLayout, breadboardSvg, checkBreadboard, wireLengthMm } from "../tools/lib/breadboard.mjs";
+import {
+  BREADBOARD_GENERATED,
+  DEV_BOARD_LAYOUT,
+  DEV_BREADBOARD_GENERATED,
+  MAX_WIRE_MM,
+  breadboardLayout,
+  breadboardSvg,
+  checkBreadboard,
+  wireLengthMm,
+} from "../tools/lib/breadboard.mjs";
 import { checkAll } from "../tools/hardware.mjs";
 import { check as checkCase, checkPrintFiles, openEdges } from "../tools/case.mjs";
 import { withTempDir, writeJson } from "./helpers.mjs";
@@ -301,6 +313,88 @@ describe("breadboard layout", () => {
     const svg = readFileSync(join(ROOT, "hardware", "breadboard.svg"), "utf8").replace(/\r\n/g, "\n");
     assert.equal(breadboardSvg(fresh()), svg);
     assert.match(svg, /<title id="title">/);
+  });
+});
+
+describe("ESP32 dev board", () => {
+  const devBoard = () => structuredClone(loadDevBoard());
+  const errorsWith = (change) => {
+    const d = devBoard();
+    change(d);
+    return checkDevBoard(keymap(), d);
+  };
+  const fresh = () => {
+    const d = loadDevBoard();
+    const k = devBoardKeymap(keymap(), d);
+    return { layout: breadboardLayout(k, d, DEV_BOARD_LAYOUT), keymap: k, board: d };
+  };
+
+  it("gives every button a pin with a pull-up that the chip does not need", () => {
+    assert.deepEqual(checkDevBoard(keymap(), devBoard()), []);
+    const pins = boardPins(devBoard());
+    const gpios = Object.values(devBoard().buttons).map((label) => pins.get(label).gpio).sort((a, b) => a - b);
+    assert.deepEqual(gpios, [4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33]);
+  });
+
+  it("refuses a pin that is missing, used twice, reserved, input only or not a GPIO", () => {
+    const cases = [
+      [(d) => { d.buttons.up = "D99"; }, /Up: the dev board has no pin printed D99/],
+      [(d) => { d.buttons.down = "D13"; }, /Down and Up both use GPIO 13|Up and Down both use GPIO 13/],
+      [(d) => { d.buttons.ok = "D2"; }, /OK: GPIO 2 \(D2\) is left alone: read while the chip starts/],
+      [(d) => { d.buttons.ok = "TX0"; }, /OK: GPIO 1 \(TX0\) is left alone: TX0/],
+      [(d) => { d.buttons.back = "VP"; }, /Back: GPIO 36 \(VP\) is input only, with no pull-up/],
+      [(d) => { d.buttons.home = "VIN"; }, /Home: VIN on the dev board is not a GPIO pin/],
+      [(d) => { delete d.buttons.mouse; }, /Mouse: the dev board's pin table has no pin for it/],
+      [(d) => { d.buttons.extra = "D5"; }, /pin table has "extra", which keymap.json does not/],
+      [(d) => { d.reservedPins[0].source = "nowhere"; }, /names the source "nowhere"/],
+    ];
+    for (const [change, expected] of cases) {
+      const errors = errorsWith(change);
+      assert.ok(errors.some((e) => expected.test(e)), `${expected}: ${errors.join("; ")}`);
+    }
+  });
+
+  it("keeps the names and keys of keymap.json, with its own pins and no wake", () => {
+    const { keymap: k } = fresh();
+    const shipped = keymap();
+    assert.deepEqual(k.buttons.map((b) => [b.id, b.name, b.key]), shipped.buttons.map((b) => [b.id, b.name, b.key]));
+    assert.ok(k.buttons.every((b) => b.wake === false));
+    assert.equal(k.buttons.find((b) => b.id === "home").label, "D32");
+    assert.throws(() => devBoardKeymap(shipped, { ...devBoard(), buttons: { ...devBoard().buttons, ok: "D2" } }), /esp32-devkit-v1.json is not valid/);
+  });
+
+  it("places all 15 buttons on two breadboards with no problems", () => {
+    const { layout, keymap: k } = fresh();
+    assert.equal(layout.buttons.length, 15);
+    assert.deepEqual(checkBreadboard(layout, k), []);
+    assert.ok(layout.wires.every((w) => wireLengthMm(w) <= MAX_WIRE_MM));
+    assert.deepEqual(layout.buttons.filter((b) => b.breadboard === 0).map((b) => b.id), ["up", "down", "left", "right", "ok", "back", "home"]);
+  });
+
+  it("catches a pin wire in the wrong row beside the board", () => {
+    const { layout, keymap: k } = fresh();
+    layout.wires.find((w) => w.button === "minimize" && w.kind === "pin").from.row += 1;
+    const errors = checkBreadboard(layout, k);
+    assert.ok(errors.some((e) => /pressing Minimize joins D4 instead of D4 and GND/.test(e)), errors.join("; "));
+    assert.ok(errors.some((e) => /Minimize pin wire and Close pin wire both use Breadboard 2, row 10, j/.test(e)), errors.join("; "));
+  });
+
+  it("says when the board leaves no free hole beside a row", () => {
+    const d = devBoard();
+    d.headers["3v3"].y += 2.54;
+    d.outline.width += 2.54;
+    const L = breadboardLayout(devBoardKeymap(keymap(), d), d, DEV_BOARD_LAYOUT);
+    assert.match(L.errors.join("; "), /no free hole beside its 3v3 pin row/);
+  });
+
+  it("has a drawing and tables that are up to date", () => {
+    const { layout, keymap: k, board: d } = fresh();
+    const text = readFileSync(join(ROOT, "hardware", "breadboard-dev-board.md"), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(fillGenerated(text, k, d, DEV_BREADBOARD_GENERATED, "breadboard-dev-board.md"), text);
+    assert.match(text, /`VIN` row in `b`, rows 5 to 19\. `3V3` row in `i`, rows 5 to 19/);
+    const svg = readFileSync(join(ROOT, "hardware", "breadboard-dev-board.svg"), "utf8").replace(/\r\n/g, "\n");
+    assert.equal(breadboardSvg(layout), svg);
+    assert.match(svg, /ESP32 dev board/);
   });
 });
 

@@ -2,7 +2,7 @@
 
 # quickCast
 
-quickCast puts your laptop on your TV with one button, using a small remote you build yourself. The laptop can stay closed on a shelf. Press **Home** to connect, pick a show with the arrows, and hold **Home** to disconnect.
+quickCast puts your laptop on your TV with one button, using a small remote you build yourself. The laptop can stay closed on a shelf while you watch.
 
 ## How it works
 
@@ -11,7 +11,7 @@ quickCast puts your laptop on your TV with one button, using a small remote you 
 3. A program on the laptop sees the key and opens the quickCast screen.
 4. The laptop connects to the TV it used last by casting (sending its picture to the TV over Wi-Fi, with no cable). If an HDMI cable (the usual video cable between a computer and a TV) is plugged in, it uses that instead.
 5. You choose a streaming service, a saved page or a preset (a saved list of steps, such as "open Netflix and go full screen") with the arrows and **OK**.
-6. When you are done, you hold **Home** to disconnect from the TV.
+6. When you are done, you hold **Home**. The web browser closes and the TV disconnects.
 
 The remote only ever says "button 5 was pressed". The laptop decides what that means, so you can change what a button does by editing a file on the laptop, without opening or reprogramming the remote.
 
@@ -34,7 +34,7 @@ quickCast is in early development and is not ready for everyday use yet.
 | Laptop program | Built and tested on a laptop, waiting for a first try with a TV |
 | Parts list, wiring guide and breadboard layout | Ready, with prices checked on 2026-12-27 |
 | Remote program | Written and builds, waiting for a first test on the board. Runs on the laptop with an on-screen remote, tried with quickCast |
-| Printable case | Redrawn with printed M8 threads and a test piece, not printed yet |
+| Printable case | Drawn with printed M8 threads and a test piece, not printed yet |
 
 ## Guides
 

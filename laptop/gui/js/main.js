@@ -1,6 +1,7 @@
 // Starts the quickCast screen. Inside the laptop program it talks to the
 // AutoHotkey host. Opened in an ordinary browser it runs on example data.
 //   ?screen=settings   open a screen
+//   ?focus=<key>       highlight the item with this key there
 //   ?selftest          run the self-test and show its result
 import { App } from "./app.js";
 import { DemoHost } from "./demo.js";
@@ -60,6 +61,7 @@ if (host) {
   });
   const screen = params.get("screen");
   if (screen) app.go(screen);
+  if (params.get("focus")) app.focusOn(params.get("focus"));
   if (params.has("selftest")) {
     const result = runSelfTest(app);
     const out = document.createElement("pre");

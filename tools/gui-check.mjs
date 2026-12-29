@@ -2,13 +2,14 @@
 // Runs the quickCast screen's self-test in a headless Chrome or Edge, and saves screenshots.
 // The screen runs on example data. Nothing outside 127.0.0.1 is contacted, and a
 // throwaway browser profile is used.
-// Usage: node tools/gui-check.mjs [--screenshots <folder>] [--browser <path>]
+// Usage: node tools/gui-check.mjs [--screenshots <folder>] [--guide-pictures] [--browser <path>]
+//   --guide-pictures   writes the pictures of the screen that the guides show, from the demo data
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { extname, join, normalize, resolve } from "node:path";
+import { dirname, extname, join, normalize, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, rel } from "./lib/config.mjs";
 
@@ -19,6 +20,12 @@ export const SIZES = [
   [3840, 2160],
 ];
 export const SCREENS = ["home", "bookmarks", "presets", "settings", "setup"];
+
+// Pictures of the screen in the guides, each a file, the page's query, and a size.
+export const GUIDE_PICTURES = [
+  { file: join("docs", "assets", "screen", "home-quick-streaming.png"), query: "screen=home&focus=stream-w1001", size: [1920, 1080] },
+  { file: join("docs", "assets", "screen", "buttons.png"), query: "screen=buttons&focus=button-bookmark", size: [1920, 1080] },
+];
 
 export function findBrowser(explicit) {
   const candidates = [
@@ -59,7 +66,7 @@ async function runBrowser(browser, profile, args) {
   return stdout;
 }
 
-export async function check({ browser, screenshots }) {
+export async function check({ browser, screenshots, guidePictures }) {
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}/index.html`;
   const profile = mkdtempSync(join(tmpdir(), "quickcast-headless-"));
@@ -84,6 +91,20 @@ export async function check({ browser, screenshots }) {
         }
       }
     }
+    if (guidePictures) {
+      for (const picture of GUIDE_PICTURES) {
+        const file = join(ROOT, picture.file);
+        mkdirSync(dirname(file), { recursive: true });
+        await runBrowser(browser, profile, [
+          `--window-size=${picture.size[0]},${picture.size[1]}`,
+          "--force-device-scale-factor=1",
+          "--virtual-time-budget=3000",
+          `--screenshot=${file}`,
+          `${base}?${picture.query}`,
+        ]);
+        if (existsSync(file)) shots.push(file);
+      }
+    }
     return { result, shots };
   } finally {
     server.close();
@@ -102,7 +123,7 @@ async function main(argv) {
     return 0;
   }
   const screenshots = option("--screenshots") ? resolve(option("--screenshots")) : undefined;
-  const { result, shots } = await check({ browser, screenshots });
+  const { result, shots } = await check({ browser, screenshots, guidePictures: argv.includes("--guide-pictures") });
   if (!result) {
     console.error("gui-check: the self-test gave no result");
     return 1;

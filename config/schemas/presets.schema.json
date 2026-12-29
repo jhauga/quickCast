@@ -205,6 +205,26 @@
           "type": "object",
           "properties": {
             "do": {
+              "const": "pauseWhenPlaying"
+            },
+            "key": {
+              "description": "Pressed once at the end of the time limit if Windows reported no video for the web browser, or reported it playing and could not pause it. Never pressed for a video Windows reported paused.",
+              "$ref": "actions.schema.json#/definitions/keyName"
+            },
+            "timeoutSeconds": {
+              "description": "How long to wait for the video to start playing.",
+              "$ref": "#/definitions/timeoutSeconds"
+            }
+          },
+          "required": [
+            "do"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "do": {
               "enum": [
                 "checkSubtitles",
                 "connectTv",

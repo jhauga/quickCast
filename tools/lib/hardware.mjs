@@ -5,11 +5,12 @@ import { ROOT, readJson } from "./config.mjs";
 
 export const HARDWARE_DIR = join(ROOT, "hardware");
 export const BOARD_PATH = join(HARDWARE_DIR, "feather-esp32-s3.json");
+export const DEV_BOARD_PATH = join(HARDWARE_DIR, "esp32-devkit-v1.json");
 export const WIRING_PATH = join(HARDWARE_DIR, "wiring.md");
 export const WOKWI_DIR = join(HARDWARE_DIR, "wokwi");
 
 // The key text the Wokwi sketch prints for each key map key.
-const SKETCH_KEYS = { Media_Play_Pause: "Media play/pause", Volume_Up: "Media volume up", Volume_Down: "Media volume down", Volume_Mute: "Media mute" };
+const SKETCH_KEYS = { Media_Play_Pause: "Media play/pause", Volume_Up: "Media volume up", Volume_Down: "Media volume down", Volume_Mute: "Media mute", Pause: "Pause", Browser_Stop: "Browser stop" };
 
 export function loadBoard() {
   return readJson(BOARD_PATH);
@@ -35,6 +36,60 @@ export function checkBoard(keymap, board) {
     else if (pin.gpio !== button.pin) errors.push(`${button.name}: ${button.label} is GPIO ${pin.gpio} on the board, but keymap.json says GPIO ${button.pin}`);
   }
   return errors;
+}
+
+// ---- The ESP32 dev board ----
+
+// The second board, for breadboards only: its own pin for each button, from
+// esp32-devkit-v1.json. The names and keys still come from keymap.json.
+export function loadDevBoard() {
+  return readJson(DEV_BOARD_PATH);
+}
+
+// Every button on the dev board's pin table: a pin the board brings out, a GPIO with a
+// pull-up inside the chip, none the chip needs for itself, and no pin used twice.
+export function checkDevBoard(keymap, board) {
+  const errors = [];
+  const pins = boardPins(board);
+  const noPullUp = new Set(board.noPullUp.pins);
+  const reserved = new Map(board.reservedPins.map((r) => [r.pin, r.reason]));
+  const ids = new Set(keymap.buttons.map((b) => b.id));
+  for (const id of Object.keys(board.buttons)) {
+    if (!ids.has(id)) errors.push(`the dev board's pin table has "${id}", which keymap.json does not`);
+  }
+  for (const source of [board.noPullUp.source, ...board.reservedPins.map((r) => r.source)]) {
+    if (!board.sources[source]) errors.push(`the dev board names the source "${source}", which its sources do not list`);
+  }
+  const used = new Map();
+  for (const button of keymap.buttons) {
+    const label = board.buttons[button.id];
+    const pin = label && pins.get(label);
+    if (!label) errors.push(`${button.name}: the dev board's pin table has no pin for it`);
+    else if (!pin) errors.push(`${button.name}: the dev board has no pin printed ${label}`);
+    else if (pin.gpio === undefined) errors.push(`${button.name}: ${label} on the dev board is not a GPIO pin`);
+    if (pin?.gpio === undefined) continue;
+    if (used.has(pin.gpio)) errors.push(`${button.name} and ${used.get(pin.gpio)} both use GPIO ${pin.gpio} on the dev board`);
+    used.set(pin.gpio, button.name);
+    if (noPullUp.has(pin.gpio)) errors.push(`${button.name}: GPIO ${pin.gpio} (${label}) is ${board.noPullUp.reason}`);
+    if (reserved.has(pin.gpio)) errors.push(`${button.name}: GPIO ${pin.gpio} (${label}) is left alone: ${reserved.get(pin.gpio)}`);
+  }
+  return errors;
+}
+
+// A copy of the key map with the dev board's pin in each button. Nothing wakes the dev
+// board, because it never sleeps.
+export function devBoardKeymap(keymap, board) {
+  const errors = checkDevBoard(keymap, board);
+  if (errors.length) throw new Error(`esp32-devkit-v1.json is not valid:\n  - ${errors.join("\n  - ")}`);
+  const pins = boardPins(board);
+  return {
+    ...keymap,
+    board: { name: board.board, reservedPins: board.reservedPins.map(({ pin, reason }) => ({ pin, reason })) },
+    buttons: keymap.buttons.map((button) => {
+      const label = board.buttons[button.id];
+      return { ...button, label, pin: pins.get(label).gpio, wake: false };
+    }),
+  };
 }
 
 // ---- The Wokwi sketch's button table ----

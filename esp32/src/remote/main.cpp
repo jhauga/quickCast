@@ -1,13 +1,20 @@
 // The quickCast remote: 15 buttons sent to the laptop as Bluetooth keyboard keys.
 // Pins and keys come from include/keymap.h, generated from config/keymap.json.
 // What each key does is decided on the laptop, never here.
+//
+// Built with QUICKCAST_DEV_BOARD, it is the same remote on an ESP32 dev board on
+// breadboards, with that board's pins from keymap.h. USB powers that board, so it has
+// no battery monitor and no power switches, and it never sleeps.
 #include <Arduino.h>
-#include <Wire.h>
 #include <driver/rtc_io.h>
 #include <esp_sleep.h>
 
+#ifndef QUICKCAST_DEV_BOARD
+#include <Wire.h>
+
 #include <Adafruit_LC709203F.h>
 #include <Adafruit_MAX1704X.h>
+#endif
 #include <HijelHID_BLEKeyboard.h>
 
 #include "keymap.h"
@@ -19,18 +26,22 @@ namespace {
 
 HijelHID_BLEKeyboard keyboard("quickCast Remote", "quickCast");
 
+#ifndef QUICKCAST_DEV_BOARD
 // The board has one of two battery monitor chips. See hardware/power.md.
 enum class Gauge : uint8_t { None, Max17048, Lc709203f };
 Adafruit_MAX17048 max17048;
 Adafruit_LC709203F lc709203f;
 Gauge gauge = Gauge::None;
+#endif
 
 Debouncer debouncers[kButtonCount];
 bool sent[kButtonCount] = {};  // a press was sent and its release is still owed
 int pendingWake = -1;          // the button that woke the remote, sent once connected
 bool wasPaired = false;
 uint32_t lastActivity = 0;
+#ifndef QUICKCAST_DEV_BOARD
 uint32_t lastBattery = 0;
+#endif
 
 void sendKey(const Button& button, bool down) {
   if (button.usagePage == kPageConsumer) {
@@ -55,6 +66,7 @@ void releaseAllKeys() {
   for (bool& owed : sent) owed = false;
 }
 
+#ifndef QUICKCAST_DEV_BOARD
 void findGauge() {
   if (max17048.begin()) {
     gauge = Gauge::Max17048;
@@ -95,15 +107,18 @@ void goToSleep() {
   esp_sleep_enable_ext1_wakeup(kWakePinMask, ESP_EXT1_WAKEUP_ANY_LOW);
   esp_deep_sleep_start();
 }
+#endif
 
 }  // namespace
 
 void setup() {
+#ifndef QUICKCAST_DEV_BOARD
   // The NeoPixel is not used. I2C power feeds the battery monitor's bus.
   pinMode(NEOPIXEL_POWER, OUTPUT);
   digitalWrite(NEOPIXEL_POWER, LOW);
   pinMode(I2C_POWER, OUTPUT);
   digitalWrite(I2C_POWER, HIGH);
+#endif
 
   const bool wokeByButton = esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1;
   const uint64_t wakeMask = wokeByButton ? esp_sleep_get_ext1_wakeup_status() : 0;
@@ -119,8 +134,10 @@ void setup() {
   for (uint8_t i = 0; i < kButtonCount; ++i) debouncers[i].reset(digitalRead(kButtons[i].pin) == LOW, now);
   pendingWake = wakeButton(kButtons, kButtonCount, wakeMask);
 
+#ifndef QUICKCAST_DEV_BOARD
   Wire.begin();
   findGauge();
+#endif
 
   keyboard.begin();
   lastActivity = now;
@@ -132,7 +149,9 @@ void loop() {
 
   if (wasPaired && !paired) releaseAllKeys();
   if (paired && !wasPaired) {
+#ifndef QUICKCAST_DEV_BOARD
     reportBattery(now);
+#endif
     if (pendingWake >= 0) {
       tapKey(kButtons[pendingWake]);
       pendingWake = -1;
@@ -156,7 +175,11 @@ void loop() {
     anyHeld = anyHeld || debouncers[i].pressed();
   }
 
+#ifndef QUICKCAST_DEV_BOARD
   if (paired && now - lastBattery >= kBatteryEveryMs) reportBattery(now);
   if (shouldSleep(now, lastActivity, anyHeld)) goToSleep();
+#else
+  (void)anyHeld;  // a dev board never sleeps
+#endif
   delay(1);
 }

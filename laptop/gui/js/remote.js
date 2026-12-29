@@ -2,18 +2,20 @@
 // sends "down" and "up", so holding Home works the same as on the real remote.
 import { h } from "./dom.js";
 
-// The button layout from PLAN.md section 7.2, five columns wide.
-const LAYOUT = [
+// The button layout from PLAN.md section 7.2, five columns wide. The Buttons screen draws
+// the remote from it too.
+export const LAYOUT = [
   ["home", null, null, null, "mouse"],
   [null, null, "up", null, null],
   [null, "left", "ok", "right", null],
   [null, null, "down", null, null],
   ["back", null, null, null, "bookmark"],
-  ["volumeDown", null, "playPause", null, "volumeUp"],
+  ["minimize", null, "playPause", null, "close"],
   ["preset1", null, "preset2", null, "preset3"],
 ];
 
-const SHORT = { volumeDown: "Vol-", volumeUp: "Vol+", playPause: "Play", preset1: "P1", preset2: "P2", preset3: "P3" };
+// Minimize and Close show the signs of a window's own buttons: a short line and an X.
+const SHORT = { minimize: "─", close: "✕", playPause: "Play", preset1: "P1", preset2: "P2", preset3: "P3" };
 
 export function drawRemote(container, buttons, onButton) {
   const byId = new Map(buttons.map((b) => [b.id, b]));

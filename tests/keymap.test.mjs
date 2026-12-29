@@ -20,8 +20,8 @@ const PLAN_TABLE = [
   ["Preset 2", "F23", 10, "D10", true],
   ["Preset 3", "F24", 11, "D11", true],
   ["Play/Pause", "Media_Play_Pause", 12, "D12", true],
-  ["Volume up", "Volume_Up", 38, "RX", false],
-  ["Volume down", "Volume_Down", 39, "TX", false],
+  ["Close", "Browser_Stop", 38, "RX", false],
+  ["Minimize", "Pause", 39, "TX", false],
 ];
 
 describe("shipped key map", () => {
@@ -41,7 +41,7 @@ describe("shipped key map", () => {
   });
 
   it("disconnects when Home is held", () => {
-    assert.deepEqual(button(keymap, "home").action, { press: "home", hold: "tv.disconnect" });
+    assert.deepEqual(button(keymap, "home").action, { press: "home", hold: "session.end" });
   });
 
   it("leaves GPIO 13 free for the red LED", () => {
@@ -98,15 +98,21 @@ describe("validateKeymap rejects", () => {
     assert.notDeepEqual(validateKeymap(keymap), []);
   });
 
-  it("Home without the disconnect hold", () => {
+  it("Home without the hold that ends the session", () => {
     const keymap = keymapCopy();
     delete button(keymap, "home").action.hold;
-    assert.ok(validateKeymap(keymap).some((e) => e.includes('hold action "tv.disconnect"')));
+    assert.ok(validateKeymap(keymap).some((e) => e.includes('hold action "session.end"')));
+  });
+
+  it("Home with a hold that only disconnects", () => {
+    const keymap = keymapCopy();
+    button(keymap, "home").action.hold = "tv.disconnect";
+    assert.ok(validateKeymap(keymap).some((e) => e.includes('hold action "session.end"')));
   });
 
   it("two Home buttons", () => {
     const keymap = keymapCopy();
-    button(keymap, "back").action = { press: "home", hold: "tv.disconnect" };
+    button(keymap, "back").action = { press: "home", hold: "session.end" };
     assert.ok(validateKeymap(keymap).some((e) => e.includes('exactly one button must have the press action "home"')));
   });
 

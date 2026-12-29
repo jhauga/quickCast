@@ -128,7 +128,7 @@ describe("emulated remote", { skip: !compiler && "no g++ or clang++ found" }, ()
     keymap.buttons.forEach((button, i) => {
       const row = GRID.findIndex((r) => r.includes(button.id));
       const col = GRID[row].indexOf(button.id);
-      const vk = /^F(\d+)$/.test(button.key) ? 0x7c + Number(button.key.slice(1)) - 13 : { Media_Play_Pause: 0xb3, Volume_Up: 0xaf, Volume_Down: 0xae, Volume_Mute: 0xad }[button.key];
+      const vk = /^F(\d+)$/.test(button.key) ? 0x7c + Number(button.key.slice(1)) - 13 : { Media_Play_Pause: 0xb3, Volume_Up: 0xaf, Volume_Down: 0xae, Volume_Mute: 0xad, Pause: 0x13, Browser_Stop: 0xa9 }[button.key];
       assert.equal(lines[i], `${button.id} gpio=${button.pin} row=${row} col=${col} vk=${hex(vk)} key=${button.key} wake=${button.wake ? 1 : 0}`);
     });
   });
@@ -138,7 +138,8 @@ describe("emulator sources", () => {
   it("maps every key keymap.json allows to a Windows key", () => {
     const header = readFileSync(join(ROOT, "esp32", "emulator", "include", "hid_keys.h"), "utf8");
     for (const [name, { page, usage }] of Object.entries(HID_USAGES)) {
-      if (page === 0x07) assert.ok(usage >= 0x68 && usage <= 0x73, name);
+      if (page === 0x07 && name === "Pause") assert.match(header, /usage == 0x48\) \{\n    out = \{0x13, false, false, "Pause"\};/, name);
+      else if (page === 0x07) assert.ok(usage >= 0x68 && usage <= 0x73, name);
       else assert.match(header, new RegExp(`case ${hex(usage)}: out = \\{0x[0-9A-F]{2}, true, false, "${name}"\\}`), name);
     }
   });
@@ -148,7 +149,7 @@ describe("emulator sources", () => {
     const k = { buttons: keymap.buttons.filter((b) => ["home", "up", "ok"].includes(b.id)) };
     const text = layoutHeader(k, grid, { columnX: [-10, 10], rowFromTop: [0, 20] });
     assert.match(text, /constexpr int kButtonCount = 3;/);
-    assert.match(text, /\{L"home", L"Home", L"\\u2302", L"F19", L"Press: open quickCast and connect\. Hold: disconnect", 5, true, 0, 0, 0x07, 0x6E\},/);
+    assert.match(text, /\{L"home", L"Home", L"\\u2302", L"F19", L"Press: open quickCast and connect\. Hold: close the browser and disconnect", 5, true, 0, 0, 0x07, 0x6E\},/);
     assert.match(text, /constexpr int kNeopixelPowerPin = 21;/);
     assert.throws(() => layoutHeader(k, [["home"]], { columnX: [0], rowFromTop: [0] }), /Up has no place/);
   });

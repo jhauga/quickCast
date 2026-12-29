@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Checks every file in config/: the key map, programs.json, the examples,
+// Checks every file in config/: the key map, programs.json, services.json, the examples,
 // and any personal files present on this computer.
 // Usage: node tools/validate-config.mjs
 import {
@@ -7,11 +7,13 @@ import {
   EXAMPLES_DIR,
   KEYMAP_PATH,
   PROGRAMS_PATH,
+  SERVICES_PATH,
   readJson,
   rel,
   validateKeymap,
   validatePersonalFolder,
   validatePrograms,
+  validateServices,
 } from "./lib/config.mjs";
 
 const problems = [];
@@ -36,6 +38,9 @@ if (keymap) {
     validatePrograms(programs, keymap).forEach((message) => problems.push(`${rel(PROGRAMS_PATH)}: ${message}`));
   }
 }
+
+const services = load(SERVICES_PATH);
+if (services) validateServices(services).forEach((message) => problems.push(`${rel(SERVICES_PATH)}: ${message}`));
 
 for (const folder of [EXAMPLES_DIR, CONFIG_DIR]) {
   const result = validatePersonalFolder(folder);

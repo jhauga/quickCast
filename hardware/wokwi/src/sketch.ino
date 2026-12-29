@@ -19,7 +19,7 @@
 // ---------------------------------------------------------------------------
 enum ButtonId {
   B_UP, B_DOWN, B_LEFT, B_RIGHT, B_OK, B_BACK, B_HOME, B_MOUSE, B_BOOKMARK,
-  B_PRESET1, B_PRESET2, B_PRESET3, B_PLAY, B_VOL_UP, B_VOL_DOWN, BUTTON_COUNT
+  B_PRESET1, B_PRESET2, B_PRESET3, B_PLAY, B_CLOSE, B_MINIMIZE, BUTTON_COUNT
 };
 
 struct Button {
@@ -47,8 +47,8 @@ Button buttons[BUTTON_COUNT] = {
   {"Preset 2",    10, "F23",               true,  false, false, false, 0},
   {"Preset 3",    11, "F24",               true,  false, false, false, 0},
   {"Play/Pause",  12, "Media play/pause",  true,  false, false, false, 0},
-  {"Volume up",   38, "Media volume up",   false, false, false, false, 0},
-  {"Volume down", 39, "Media volume down", false, false, false, false, 0},
+  {"Close",       38, "Browser stop",      false, false, false, false, 0},
+  {"Minimize",    39, "Pause",             false, false, false, false, 0},
 };
 
 const unsigned long DEBOUNCE_MS = 25;       // ignore contact bounce shorter than this
@@ -432,6 +432,34 @@ void changeVolume(int by) {
   }
 }
 
+// Minimize and Close act on the window in front of quickCast, here the pretend video,
+// then show quickCast's Home. On quickCast's own screen they only say so.
+bool otherWindowInFront() {
+  if (screen == S_PLAYER) return true;
+  footer("For other windows only");
+  return false;
+}
+
+void minimizeWindow() {
+  if (!otherWindowInFront()) return;
+  bool wasPlaying = playing;
+  if (playing) {
+    playing = false;
+    laptop("pause the video");
+  }
+  laptop("minimize the window, show quickCast Home");
+  goHome();
+  footer(wasPlaying ? "Minimized, paused" : "Minimized");
+}
+
+void closeWindow() {
+  if (!otherWindowInFront()) return;
+  playing = false;
+  laptop("close the window, show quickCast Home");
+  goHome();
+  footer("Closed the window");
+}
+
 void saveBookmark() {
   if (screen != S_PLAYER || mouseMode) {
     footer("Open a video first");
@@ -492,8 +520,8 @@ void handlePress(int b) {
       laptop(mouseMode ? "mouse mode on" : "mouse mode off");
       drawScreen();
       return;
-    case B_VOL_UP: changeVolume(1); return;
-    case B_VOL_DOWN: changeVolume(-1); return;
+    case B_MINIMIZE: minimizeWindow(); return;
+    case B_CLOSE: closeWindow(); return;
     case B_PRESET1: startPreset(1); return;
     case B_PRESET2: startPreset(2); return;
     case B_PRESET3: startPreset(3); return;

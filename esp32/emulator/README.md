@@ -186,7 +186,7 @@ Timing, from `remote_link.h`:
 | With no key down, each side sends a keep-alive every | 1 s |
 | Either side ends the connection after this long without a line | 5 s |
 
-A stalled network must never turn a press into a hold: holding Home disconnects the TV, so a key release that arrived late could disconnect it by mistake. 600 ms is shorter than the shortest Home hold time quickCast accepts, 800 ms.
+A stalled network must never turn a press into a hold: holding Home closes the web browser and disconnects the TV, and holding Left or Right in a video changes the episode, so a key release that arrived late could do either by mistake. 600 ms is shorter than the shortest hold time quickCast accepts, 800 ms.
 
 ### Safety
 

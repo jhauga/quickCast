@@ -17,7 +17,7 @@ export const SETTINGS = {
     ],
   },
   homeHoldMs: {
-    label: "Hold Home to disconnect for",
+    label: "Hold Home to end the session for",
     values: [
       [1500, "1.5 seconds"],
       [2000, "2 seconds"],
@@ -80,6 +80,8 @@ export const STEP_TYPES = [
   { do: "fullScreen", label: "Full screen, pressing a key first", needs: "key" },
   { do: "toggleFullScreen", label: "Full screen on or off" },
   { do: "toggleFullScreen", label: "Full screen on or off, pressing a key first", needs: "key" },
+  { do: "pauseWhenPlaying", label: "Pause when the video starts" },
+  { do: "pauseWhenPlaying", label: "Pause when the video starts, or else press a key", needs: "key" },
   { do: "runBookmarklet", label: "Run the bookmarklet" },
   { do: "runBookmarklet", label: "Run the filter bookmarklet, and wait for its badge", fields: { filterBadge: true } },
   { do: "savePlayBookmark", label: "Save the page as the play bookmark" },
@@ -112,6 +114,8 @@ export function stepText(step, { apps = [], bookmarks = [] } = {}) {
       return step.key ? `Full screen, pressing ${step.key}` : "Full screen";
     case "toggleFullScreen":
       return step.key ? `Full screen on or off, pressing ${step.key}` : "Full screen on or off";
+    case "pauseWhenPlaying":
+      return step.key ? `Pause when the video starts, or else press ${step.key}` : "Pause when the video starts";
     case "runBookmarklet":
       return step.filterBadge ? "Run the filter bookmarklet" : "Run the bookmarklet";
     case "savePlayBookmark":
@@ -167,8 +171,35 @@ export function normalizeState(s = {}) {
     presets: s.presets ?? [],
     buttons: s.buttons ?? [],
     programs: s.programs ?? [],
+    streams: s.streams ?? [],
+    buttonPlaces: s.buttonPlaces ?? [],
     problems: s.problems ?? [],
   };
+}
+
+// The Quick Streaming row on Home, or null while no streaming window is open. A tile shows
+// the window's picture, or the service's first letter when it has none. Either way the
+// service's name and the page's title are under it.
+export const QUICK_STREAMING = { label: "Quick Streaming", note: "Current open streaming services." };
+
+export function streamRow(streams, pictures = new Map()) {
+  if (!streams.length) return null;
+  return {
+    ...QUICK_STREAMING,
+    items: streams.map((s) => ({
+      key: `stream-${s.id}`,
+      id: s.id,
+      label: s.service,
+      sub: s.title || (s.minimized ? "Minimized" : "Open"),
+      picture: pictures.get(s.id) ?? "",
+      letter: initial(s.service),
+    })),
+  };
+}
+
+// Only small pictures made for these tiles are shown.
+export function isTilePicture(value) {
+  return typeof value === "string" && value.length <= 200000 && /^data:image\/(jpeg;base64|svg\+xml),/.test(value);
 }
 
 export const MODAL_PHASES = new Set(["connecting", "picking", "failed", "disconnecting"]);

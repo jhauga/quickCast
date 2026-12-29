@@ -45,6 +45,23 @@
     "cancelConnect": {},
     "pickTv": {},
     "disconnectTv": {},
+    "openStream": {
+      "id": "id"
+    },
+    "closeStream": {
+      "id": "id"
+    },
+    "saveButton": {
+      "place": "place",
+      "button": "button",
+      "slot": "buttonSlot",
+      "action": "action"
+    },
+    "restoreButton": {
+      "place": "place",
+      "button": "button"
+    },
+    "restoreButtons": {},
     "continueOnLaptop": {},
     "showDesktop": {},
     "testButton": {

@@ -6,12 +6,15 @@ import {
   EXAMPLES_DIR,
   PERSONAL_FILES,
   PROGRAMS_PATH,
+  SERVICES_PATH,
   readJson,
   validateApps,
   validateBookmarks,
+  validateButtons,
   validatePersonalFolder,
   validatePresets,
   validatePrograms,
+  validateServices,
   validateSettings,
 } from "../tools/lib/config.mjs";
 import { keymapCopy, runTool, withTempDir } from "./helpers.mjs";
@@ -25,9 +28,42 @@ describe("programs.json", () => {
     assert.deepEqual(validatePrograms(readJson(PROGRAMS_PATH), keymap), []);
   });
 
-  it("checks Netflix before the plain browser block", () => {
+  it("checks the streaming video block before the plain browser block", () => {
     const ids = readJson(PROGRAMS_PATH).programs.map((p) => p.id);
-    assert.ok(ids.indexOf("netflixVideo") < ids.indexOf("browser"));
+    assert.ok(ids.includes("streamingVideo"));
+    assert.ok(ids.indexOf("streamingVideo") < ids.indexOf("browser"));
+  });
+
+  it("names no streaming service: the video block matches any service's video", () => {
+    const video = readJson(PROGRAMS_PATH).programs.find((p) => p.id === "streamingVideo");
+    assert.deepEqual(video.match, { browser: true, video: true });
+    for (const entry of Object.values(video.buttons)) {
+      for (const action of typeof entry === "string" ? [entry] : [entry.press, entry.hold]) assert.match(action, /^video\./);
+    }
+  });
+
+  it("holds Left and Right in a video for 2 seconds to change the episode", () => {
+    const { buttons } = readJson(PROGRAMS_PATH).programs.find((p) => p.id === "streamingVideo");
+    assert.deepEqual(buttons.left, { press: "video.jumpBack", hold: "video.previousEpisode", holdMs: 2000 });
+    assert.deepEqual(buttons.right, { press: "video.jumpForward", hold: "video.nextEpisode", holdMs: 2000 });
+  });
+
+  it("goes full screen with Up and back to the normal window with Down, in a video", () => {
+    const { buttons } = readJson(PROGRAMS_PATH).programs.find((p) => p.id === "streamingVideo");
+    assert.equal(buttons.up, "video.fullScreen");
+    assert.equal(buttons.down, "video.exitFullScreen");
+  });
+
+  it("rejects a hold shorter than 800 ms, which a late key release could fake", () => {
+    const programs = readJson(PROGRAMS_PATH);
+    programs.programs[0].buttons.left.holdMs = 600;
+    assert.notDeepEqual(validatePrograms(programs, keymap), []);
+  });
+
+  it("rejects a hold with no press", () => {
+    const programs = readJson(PROGRAMS_PATH);
+    programs.programs[1].buttons.ok = { hold: "video.nextEpisode" };
+    assert.notDeepEqual(validatePrograms(programs, keymap), []);
   });
 
   it("rejects a button the key map does not have", () => {
@@ -46,6 +82,68 @@ describe("programs.json", () => {
     const programs = readJson(PROGRAMS_PATH);
     programs.programs[1].buttons.ok = { send: "r", modifiers: ["win"] };
     assert.notDeepEqual(validatePrograms(programs, keymap), []);
+  });
+});
+
+describe("services.json", () => {
+  const services = () => structuredClone(readJson(SERVICES_PATH));
+
+  it("is valid", () => {
+    assert.deepEqual(validateServices(readJson(SERVICES_PATH)), []);
+  });
+
+  it("gives every documented key the help page it came from and the day it was read", () => {
+    for (const service of services().services) {
+      for (const [action, key] of Object.entries(service.keys)) {
+        assert.match(key.source, /^https:\/\//, `${service.id} ${action}`);
+        assert.match(key.read, /^\d{4}-\d{2}-\d{2}$/, `${service.id} ${action}`);
+      }
+    }
+  });
+
+  it("rejects a key without its source", () => {
+    const data = services();
+    delete data.services[0].keys.playPause.source;
+    assert.ok(validateServices(data).some((e) => e.includes("source")));
+  });
+
+  it("rejects a key without the day its source was read", () => {
+    const data = services();
+    delete data.services[0].keys.playPause.read;
+    assert.notDeepEqual(validateServices(data), []);
+  });
+
+  it("rejects an action that is not one of the video actions", () => {
+    const data = services();
+    data.services[0].keys.skipIntro = { send: "s", source: "https://help.example.com/keys", read: "2026-01-01" };
+    assert.notDeepEqual(validateServices(data), []);
+  });
+
+  it("rejects the Windows key", () => {
+    const data = services();
+    data.general.playPause = { send: "r", modifiers: ["win"] };
+    assert.notDeepEqual(validateServices(data), []);
+  });
+
+  it("rejects a site that belongs to two services", () => {
+    const data = services();
+    data.services[1].hosts.push(data.services[0].hosts[0]);
+    assert.ok(validateServices(data).some((e) => e.includes("belongs to both")));
+  });
+
+  it("rejects a home page or a video address on another site", () => {
+    const data = services();
+    data.services[0].home = "https://www.example.com/";
+    data.services[0].video.push("https://video.example.com/watch/");
+    const errors = validateServices(data);
+    assert.ok(errors.some((e) => e.includes("home page is not on one of its hosts")));
+    assert.ok(errors.some((e) => e.includes("video address https://video.example.com/watch/")));
+  });
+
+  it("gives no general key for changing the episode", () => {
+    const { general } = services();
+    assert.equal(general.nextEpisode, undefined);
+    assert.equal(general.previousEpisode, undefined);
   });
 });
 
@@ -85,6 +183,36 @@ describe("settings", () => {
   });
 });
 
+describe("buttons changed on the Buttons screen", () => {
+  const keymap = keymapCopy();
+  const changes = (places) => ({ places });
+
+  it("start with no change", () => {
+    assert.deepEqual(example("buttons"), { places: { everywhere: {}, video: {}, browser: {} } });
+    assert.deepEqual(validateButtons(example("buttons"), keymap), []);
+  });
+
+  it("accept a press, a hold, no hold and a hold time", () => {
+    const data = changes({ everywhere: { bookmark: { hold: "window.restore" } }, video: { left: { hold: "none" }, right: { press: "video.nextEpisode", hold: "window.restore", holdMs: 1500 } } });
+    assert.deepEqual(validateButtons(data, keymap), []);
+  });
+
+  it("refuse a change to Home's press, and allow one to its hold", () => {
+    assert.ok(validateButtons(changes({ everywhere: { home: { press: "preset.1" } } }), keymap).some((e) => e.includes("cannot be changed")));
+    assert.deepEqual(validateButtons(changes({ everywhere: { home: { hold: "tv.disconnect" } } }), keymap), []);
+  });
+
+  it("refuse an unknown button, place, action or field", () => {
+    for (const places of [{ video: { jump: { press: "select" } } }, { kitchen: {} }, { video: { ok: { press: "runCommand" } } }, { video: { ok: { press: "select", repeat: 1 } } }, { video: { ok: {} } }]) {
+      assert.notDeepEqual(validateButtons(changes(places), keymap), [], JSON.stringify(places));
+    }
+  });
+
+  it("refuse a hold shorter than 800 ms", () => {
+    assert.notDeepEqual(validateButtons(changes({ video: { ok: { hold: "none", holdMs: 500 } } }), keymap), []);
+  });
+});
+
 describe("apps, bookmarks and presets", () => {
   it("reject a page that is not http or https", () => {
     const apps = example("apps");
@@ -118,6 +246,20 @@ describe("apps, bookmarks and presets", () => {
     presets.presets[0].steps.push({ do: "openApp", app: "unknownApp" });
     const errors = validatePresets(presets, { apps: example("apps"), bookmarks: example("bookmarks") });
     assert.ok(errors.some((e) => e.includes('no app with id "unknownApp"')));
+  });
+
+  it("accept a step that pauses when the video starts, with a key to press if Windows reports nothing", () => {
+    const presets = example("presets");
+    presets.presets[0].steps.push({ do: "pauseWhenPlaying" }, { do: "pauseWhenPlaying", key: "Space", timeoutSeconds: 8 });
+    assert.deepEqual(validatePresets(presets), []);
+  });
+
+  it("reject a pause step with modifiers or the Windows key", () => {
+    for (const step of [{ do: "pauseWhenPlaying", key: "Space", modifiers: ["ctrl"] }, { do: "pauseWhenPlaying", key: "LWin" }]) {
+      const presets = example("presets");
+      presets.presets[0].steps.push(step);
+      assert.notDeepEqual(validatePresets(presets), [], JSON.stringify(step));
+    }
   });
 
   it("reject two presets on the same button", () => {

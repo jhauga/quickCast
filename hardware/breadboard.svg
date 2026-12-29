@@ -235,14 +235,14 @@
 <rect x="213.6" y="575" width="6" height="6" fill="#9ca3af"/>
 <rect x="143.6" y="603" width="6" height="6" fill="#9ca3af"/>
 <rect x="213.6" y="603" width="6" height="6" fill="#9ca3af"/>
-<text x="181.6" y="619.1" class="button">Volume up</text>
+<text x="181.6" y="619.1" class="button">Close</text>
 <rect x="148.5" y="628.9" width="66.1" height="66.1" rx="3" fill="#374151"/>
 <circle cx="181.6" cy="662" r="18.2" fill="#1f2937" stroke="#9ca3af"/>
 <rect x="143.6" y="645" width="6" height="6" fill="#9ca3af"/>
 <rect x="213.6" y="645" width="6" height="6" fill="#9ca3af"/>
 <rect x="143.6" y="673" width="6" height="6" fill="#9ca3af"/>
 <rect x="213.6" y="673" width="6" height="6" fill="#9ca3af"/>
-<text x="181.6" y="689.1" class="button">Volume down</text>
+<text x="181.6" y="689.1" class="button">Minimize</text>
 <path d="M417.7 158C346.1 158 330.2 88 258.6 88" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round"/>
 <circle cx="417.7" cy="158" r="3.2" fill="#2563eb" stroke="#ffffff"/>
 <circle cx="258.6" cy="88" r="3.2" fill="#2563eb" stroke="#ffffff"/>

@@ -166,7 +166,12 @@ function findAutoHotkey() {
 describe("AutoHotkey host", () => {
   const ahk = findAutoHotkey();
   const skip = !ahk && "AutoHotkey v2 is not installed";
-  const windowSkip = skip || (process.env.QUICKCAST_SELF_TEST === "0" && "QUICKCAST_SELF_TEST=0");
+  // QUICKCAST_SELF_TEST=0 skips the two tests that show a window. QUICKCAST_SELF_TEST=offscreen
+  // still starts quickCast for real, with its window past the edge of every monitor, and
+  // skips only the test that copies the window from the screen.
+  const mode = process.env.QUICKCAST_SELF_TEST;
+  const startSkip = skip || (mode === "0" && "QUICKCAST_SELF_TEST=0");
+  const windowSkip = startSkip || (mode === "offscreen" && "QUICKCAST_SELF_TEST=offscreen");
   // The host's own log, WebView2 profile and pictures go here, not to quickCast's real data folder.
   const env = { ...process.env, LOCALAPPDATA: join(ROOT, ".tmp", "host-test") };
   const runAhk = (args, timeout = 120000) => spawnSync(ahk, ["/ErrorStdOut", ...args], { cwd: ROOT, encoding: "utf8", timeout, env });
@@ -183,9 +188,11 @@ describe("AutoHotkey host", () => {
     assert.equal(result.status, 0, result.stdout.slice(-500));
   });
 
-  // These two show a small window for a few seconds. Set QUICKCAST_SELF_TEST=0 to skip them.
-  it("passes the screen self-test inside the real host", { skip: windowSkip }, () => {
-    const result = runAhk([join(ROOT, "laptop", "quickCast.ahk"), "--self-test"], 90000);
+  // These two show a small window for a few seconds. This one is the only test that starts
+  // quickCast as a person does, so it is the one that finds a fault in App.Start.
+  it("passes the screen self-test inside the real host", { skip: startSkip }, () => {
+    const args = [join(ROOT, "laptop", "quickCast.ahk"), "--self-test", ...(mode === "offscreen" ? ["--off-screen"] : [])];
+    const result = runAhk(args, 90000);
     assert.match(result.stdout, /self-test: screen passed, [3-9] bad messages ignored/, result.stdout.slice(0, 2000));
     assert.equal(result.status, 0);
   });
@@ -198,5 +205,44 @@ describe("AutoHotkey host", () => {
     assert.match(result.stdout, /screen-test: picture 2 has \d+ colors/, result.stdout);
     assert.match(result.stdout, /screen-test: passed/, result.stdout);
     assert.equal(result.status, 0);
+  });
+});
+
+// AutoHotkey reads names without regard to case, and a name a function assigns is that
+// function's own. So a variable named services hides the Services class for the whole
+// function, and the first Services.Use() in it fails when it runs, not when the file loads.
+describe("AutoHotkey names", () => {
+  const folders = [join(ROOT, "laptop", "lib"), join(ROOT, "laptop", "os")];
+  const files = folders.flatMap((folder) => readdirSync(folder).filter((name) => name.endsWith(".ahk")).map((name) => join(folder, name)));
+  const sources = files.map((path) => ({ path, lines: readFileSync(path, "utf8").split(/\r?\n/).map((line) => line.replace(/\s;.*$|^;.*$/, "")) }));
+
+  it("no variable in the laptop's code hides a class or a function", () => {
+    const globals = new Map();
+    for (const { lines } of sources) {
+      for (const line of lines) {
+        const named = line.match(/^class\s+(\w+)/) ?? line.match(/^(\w+)\([^)]*\)\s*(?:\{|=>)/);
+        if (named) globals.set(named[1].toLowerCase(), named[1]);
+      }
+    }
+    assert.ok(globals.has("services") && globals.has("note"), "the classes and functions were not found");
+    const hidden = [];
+    for (const { path, lines } of sources) {
+      lines.forEach((line, index) => {
+        const names = [];
+        // A class's own static value is a property, not a variable.
+        const code = line.replace(/^\s*static\s+\w+\s*:=/, "");
+        for (const m of code.matchAll(/(?<![\w.%])(\w+)\s*:=/g)) names.push(m[1]);
+        for (const m of code.matchAll(/\bfor\s+(\w+)\s*(?:,\s*(\w+))?\s+in\b/g)) names.push(m[1], m[2]);
+        for (const m of code.matchAll(/\bcatch\b[^{]*\bas\s+(\w+)/g)) names.push(m[1]);
+        for (const m of code.matchAll(/&(\w+)/g)) names.push(m[1]);
+        const head = code.match(/^\s*(?:static\s+)?\w+\(([^)]*)\)\s*(?:\{|=>)/);
+        if (head) for (const part of head[1].split(",")) names.push(part.trim().match(/^[&*]?(\w+)/)?.[1]);
+        for (const name of names) {
+          const taken = name && globals.get(name.toLowerCase());
+          if (taken) hidden.push(`${path.slice(ROOT.length + 1)}:${index + 1}: ${name} hides ${taken}`);
+        }
+      });
+    }
+    assert.deepEqual(hidden, []);
   });
 });

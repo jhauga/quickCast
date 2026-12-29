@@ -31,6 +31,6 @@ export const TEST_KEYS = {
   2: "preset2",
   3: "preset3",
   p: "playPause",
-  PageUp: "volumeUp",
-  PageDown: "volumeDown",
+  PageUp: "close",
+  PageDown: "minimize",
 };

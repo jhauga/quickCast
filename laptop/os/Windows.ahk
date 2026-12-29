@@ -64,18 +64,18 @@ class WindowsOs {
     ; castTv the ID of its Miracast device, if it has one.
     static Classify(screens, readable := true) {
         state := { cable: false, cast: false, internal: false, count: 0, readable: readable, castVot: -1, castTv: "" }
-        for screen in screens {
-            miracast := RegExMatch(screen.parent, WindowsOs.MIRACAST_DEVICE)
-            if !miracast && WindowsOs.Has(WindowsOs.VOT_IGNORED, screen.vot)
+        for display in screens {
+            miracast := RegExMatch(display.parent, WindowsOs.MIRACAST_DEVICE)
+            if !miracast && WindowsOs.Has(WindowsOs.VOT_IGNORED, display.vot)
                 continue
             state.count += 1
-            if miracast || screen.vot = WindowsOs.VOT_MIRACAST {
+            if miracast || display.vot = WindowsOs.VOT_MIRACAST {
                 state.cast := true
                 if state.castTv = "" {
-                    state.castVot := screen.vot
-                    state.castTv := miracast ? screen.parent : ""
+                    state.castVot := display.vot
+                    state.castTv := miracast ? display.parent : ""
                 }
-            } else if WindowsOs.Has(WindowsOs.VOT_INTERNAL, screen.vot) {
+            } else if WindowsOs.Has(WindowsOs.VOT_INTERNAL, display.vot) {
                 state.internal := true
             } else {
                 state.cable := true
@@ -321,6 +321,159 @@ class WindowsOs {
         if RegExMatch(text, "i)Wireless Display Supported\s*:\s*(Yes|No)", &m)
             return StrLower(m[1])
         return "unknown"
+    }
+
+    ; The web browser's media session, through windows-playback.ps1. request is one of
+    ; report, pause, waitPause, next and previous, and program a checked file name.
+    Playback(request, program, waitSeconds) {
+        script := Paths.laptop "\os\windows-playback.ps1"
+        return this.RunCapture(Format('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{1}" -Request {2} -Program "{3}" -WaitSeconds {4}'
+            , script, request, program, waitSeconds), waitSeconds + 15)
+    }
+
+    ; The visible windows of a program, by its file name, that have a title.
+    WindowsOf(exe) {
+        list := []
+        for hwnd in WinGetList("ahk_exe " exe)
+            try if WinGetTitle(hwnd) != ""
+                list.Push(hwnd)
+        return list
+    }
+
+    WindowExists(hwnd) => WinExist("ahk_id " hwnd) != 0
+
+    ; Asks a window to close, as its own Close button does: WM_SYSCOMMAND with SC_CLOSE.
+    CloseWindow(hwnd) {
+        try PostMessage(0x0112, 0xF060, 0, , "ahk_id " hwnd)
+    }
+
+    ; Minimizes a window, as its own Minimize button does: WM_SYSCOMMAND with SC_MINIMIZE.
+    MinimizeWindow(hwnd) {
+        try PostMessage(0x0112, 0xF020, 0, , "ahk_id " hwnd)
+    }
+
+    ; The desktop and the taskbar. Closing the desktop window would ask to shut Windows down.
+    IsShellWindow(hwnd) {
+        try return Validate.InList(WinGetClass("ahk_id " hwnd), "Progman,WorkerW,Shell_TrayWnd,Shell_SecondaryTrayWnd")
+        return true
+    }
+
+    ; Ends the program a window belongs to, without asking.
+    EndProgramOf(hwnd) {
+        try ProcessClose(WinGetPID("ahk_id " hwnd))
+    }
+
+    IsMinimized(hwnd) {
+        try return WinGetMinMax("ahk_id " hwnd) = -1
+        return false
+    }
+
+    ; Brings a minimized window back and puts it in front.
+    RestoreWindow(hwnd) {
+        try WinRestore("ahk_id " hwnd)
+        try WinActivate("ahk_id " hwnd)
+    }
+
+    ; A small picture of a window as a data: address holding a JPEG, width x height.
+    ; PrintWindow draws the window into memory, StretchBlt makes it small, and GDI+
+    ; encodes it. No file is written. blank is true when the picture is nearly all dark,
+    ; or nearly one color, as a protected video comes out. "" if none could be taken.
+    WindowPicture(hwnd, width, height) {
+        static started := false
+        if !started {
+            DllCall("LoadLibrary", "Str", "gdiplus", "Ptr")
+            input := Buffer(24, 0)   ; GdiplusStartupInput, version 1
+            NumPut("UInt", 1, input)
+            token := 0
+            if DllCall("gdiplus\GdiplusStartup", "Ptr*", &token, "Ptr", input, "Ptr", 0) != 0
+                return ""
+            started := true
+        }
+        try WinGetPos(, , &w, &h, "ahk_id " hwnd)
+        catch
+            return ""
+        if w < 1 || h < 1
+            return ""
+        screenDc := DllCall("GetDC", "Ptr", 0, "Ptr")
+        fullDc := DllCall("CreateCompatibleDC", "Ptr", screenDc, "Ptr")
+        full := DllCall("CreateCompatibleBitmap", "Ptr", screenDc, "Int", w, "Int", h, "Ptr")
+        oldFull := DllCall("SelectObject", "Ptr", fullDc, "Ptr", full, "Ptr")
+        printed := DllCall("PrintWindow", "Ptr", hwnd, "Ptr", fullDc, "UInt", 2)   ; PW_RENDERFULLCONTENT
+        smallDc := DllCall("CreateCompatibleDC", "Ptr", screenDc, "Ptr")
+        small := DllCall("CreateCompatibleBitmap", "Ptr", screenDc, "Int", width, "Int", height, "Ptr")
+        oldSmall := DllCall("SelectObject", "Ptr", smallDc, "Ptr", small, "Ptr")
+        DllCall("SetStretchBltMode", "Ptr", smallDc, "Int", 4)   ; HALFTONE
+        DllCall("SetBrushOrgEx", "Ptr", smallDc, "Int", 0, "Int", 0, "Ptr", 0)
+        DllCall("StretchBlt", "Ptr", smallDc, "Int", 0, "Int", 0, "Int", width, "Int", height
+            , "Ptr", fullDc, "Int", 0, "Int", 0, "Int", w, "Int", h, "UInt", 0x00CC0020)   ; SRCCOPY
+        DllCall("SelectObject", "Ptr", smallDc, "Ptr", oldSmall)
+        DllCall("SelectObject", "Ptr", fullDc, "Ptr", oldFull)
+        DllCall("DeleteObject", "Ptr", full)
+        DllCall("DeleteDC", "Ptr", fullDc)
+        DllCall("DeleteDC", "Ptr", smallDc)
+        DllCall("ReleaseDC", "Ptr", 0, "Ptr", screenDc)
+        result := ""
+        bitmap := 0
+        if printed && DllCall("gdiplus\GdipCreateBitmapFromHBITMAP", "Ptr", small, "Ptr", 0, "Ptr*", &bitmap) = 0 {
+            blank := WindowsOs.IsBlank(bitmap, width, height)
+            data := WindowsOs.Jpeg(bitmap)
+            if data != ""
+                result := { data: "data:image/jpeg;base64," data, blank: blank }
+            DllCall("gdiplus\GdipDisposeImage", "Ptr", bitmap)
+        }
+        DllCall("DeleteObject", "Ptr", small)
+        return result
+    }
+
+    ; Samples every 8th pixel each way. Blank: 95% of the samples are dark, or 98% are
+    ; within a few steps of the first one's color.
+    static IsBlank(bitmap, width, height) {
+        first := -1, dark := 0, same := 0, total := 0
+        y := 0
+        while y < height {
+            x := 0
+            while x < width {
+                argb := 0
+                DllCall("gdiplus\GdipBitmapGetPixel", "Ptr", bitmap, "Int", x, "Int", y, "UInt*", &argb)
+                r := (argb >> 16) & 0xFF, g := (argb >> 8) & 0xFF, b := argb & 0xFF
+                if first = -1
+                    first := argb
+                if Max(r, g, b) <= 24
+                    dark += 1
+                if Abs(r - ((first >> 16) & 0xFF)) <= 12 && Abs(g - ((first >> 8) & 0xFF)) <= 12 && Abs(b - (first & 0xFF)) <= 12
+                    same += 1
+                total += 1
+                x += 8
+            }
+            y += 8
+        }
+        return total > 0 && (dark / total >= 0.95 || same / total >= 0.98)
+    }
+
+    ; A GDI+ bitmap as JPEG, in base64, encoded in a stream in memory.
+    static Jpeg(bitmap) {
+        clsid := Buffer(16)
+        DllCall("ole32\CLSIDFromString", "Str", "{557CF401-1A04-11D3-9A73-0000F81EF32E}", "Ptr", clsid)   ; the JPEG encoder
+        stream := 0
+        if DllCall("ole32\CreateStreamOnHGlobal", "Ptr", 0, "Int", true, "Ptr*", &stream) != 0
+            return ""
+        text := ""
+        if DllCall("gdiplus\GdipSaveImageToStream", "Ptr", bitmap, "Ptr", stream, "Ptr", clsid, "Ptr", 0) = 0 {
+            size := 0
+            ComCall(5, stream, "Int64", 0, "UInt", 2, "Int64*", &size)   ; IStream::Seek to the end gives the size
+            hGlobal := 0
+            DllCall("ole32\GetHGlobalFromStream", "Ptr", stream, "Ptr*", &hGlobal)
+            bytes := DllCall("GlobalLock", "Ptr", hGlobal, "Ptr")
+            flags := 0x40000001   ; CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF
+            chars := 0
+            DllCall("crypt32\CryptBinaryToStringW", "Ptr", bytes, "UInt", size, "UInt", flags, "Ptr", 0, "UInt*", &chars)
+            out := Buffer(chars * 2, 0)
+            if DllCall("crypt32\CryptBinaryToStringW", "Ptr", bytes, "UInt", size, "UInt", flags, "Ptr", out, "UInt*", &chars)
+                text := StrGet(out, "UTF-16")
+            DllCall("GlobalUnlock", "Ptr", hGlobal)
+        }
+        ObjRelease(stream)
+        return text
     }
 
     BluetoothState() {

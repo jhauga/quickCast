@@ -25,7 +25,7 @@ This is how the buttons sit on the remote, seen from the front.
  |                           |
  |  [Back]       [Bookmark]  |
  |                           |
- |  [Vol-]  [Play]   [Vol+]  |
+ |  [Min]   [Play]  [Close] |
  |                           |
  |  [ P1 ]  [ P2 ]   [ P3 ]  |
  +---------------------------+
@@ -58,8 +58,8 @@ Count pins from the USB-C end. The board prints a short label beside each hole. 
 | Preset 2 | `D10` | `10` | 12-pin row, pin 7 from the USB end | 10 | `F23` | Yes |
 | Preset 3 | `D11` | `11` | 12-pin row, pin 6 from the USB end | 11 | `F24` | Yes |
 | Play/Pause | `D12` | `12` | 12-pin row, pin 5 from the USB end | 12 | `Media_Play_Pause` | Yes |
-| Volume up | `RX` | `RX` | 16-pin row, pin 14 from the USB end | 38 | `Volume_Up` | No |
-| Volume down | `TX` | `TX` | 16-pin row, pin 15 from the USB end | 39 | `Volume_Down` | No |
+| Close | `RX` | `RX` | 16-pin row, pin 14 from the USB end | 38 | `Browser_Stop` | No |
+| Minimize | `TX` | `TX` | 16-pin row, pin 15 from the USB end | 39 | `Pause` | No |
 <!-- generated:pin-table:end -->
 
 `GND` is pin 4 of the 16-pin row. Every button's second wire goes there.
@@ -70,23 +70,23 @@ Count pins from the USB-C end. The board prints a short label beside each hole. 
 ```text
   Feather ESP32-S3
   +----------------+
-  |  A0 (GPIO 18) o|----[ Up          ]----+
-  |  A1 (GPIO 17) o|----[ Down        ]----+
-  |  A2 (GPIO 16) o|----[ Left        ]----+
-  |  A3 (GPIO 15) o|----[ Right       ]----+
-  |  A4 (GPIO 14) o|----[ OK          ]----+
-  |   A5 (GPIO 8) o|----[ Back        ]----+
-  |    5 (GPIO 5) o|----[ Home        ]----+
-  | SCK (GPIO 36) o|----[ Mouse       ]----+
-  |    6 (GPIO 6) o|----[ Bookmark    ]----+
-  |    9 (GPIO 9) o|----[ Preset 1    ]----+
-  |  10 (GPIO 10) o|----[ Preset 2    ]----+
-  |  11 (GPIO 11) o|----[ Preset 3    ]----+
-  |  12 (GPIO 12) o|----[ Play/Pause  ]----+
-  |  RX (GPIO 38) o|----[ Volume up   ]----+
-  |  TX (GPIO 39) o|----[ Volume down ]----+
-  |                |                       |
-  |           GND o|-----------------------+
+  |  A0 (GPIO 18) o|----[ Up         ]----+
+  |  A1 (GPIO 17) o|----[ Down       ]----+
+  |  A2 (GPIO 16) o|----[ Left       ]----+
+  |  A3 (GPIO 15) o|----[ Right      ]----+
+  |  A4 (GPIO 14) o|----[ OK         ]----+
+  |   A5 (GPIO 8) o|----[ Back       ]----+
+  |    5 (GPIO 5) o|----[ Home       ]----+
+  | SCK (GPIO 36) o|----[ Mouse      ]----+
+  |    6 (GPIO 6) o|----[ Bookmark   ]----+
+  |    9 (GPIO 9) o|----[ Preset 1   ]----+
+  |  10 (GPIO 10) o|----[ Preset 2   ]----+
+  |  11 (GPIO 11) o|----[ Preset 3   ]----+
+  |  12 (GPIO 12) o|----[ Play/Pause ]----+
+  |  RX (GPIO 38) o|----[ Close      ]----+
+  |  TX (GPIO 39) o|----[ Minimize   ]----+
+  |                |                      |
+  |           GND o|----------------------+
   +----------------+
 ```
 <!-- generated:drawing:end -->

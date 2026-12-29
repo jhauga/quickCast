@@ -7,7 +7,7 @@ class Presets {
     static opened := ""   ; the page this run opened, which a later runBookmarklet waits for
     static DEFAULT_SECONDS := Map("openPage", 20, "openBookmark", 20, "openApp", 20,
         "waitForWindow", 20, "pressKey", 5, "fullScreen", 5, "toggleFullScreen", 5, "checkSubtitles", 10,
-        "connectTv", 45, "disconnectTv", 15, "runBookmarklet", 45, "savePlayBookmark", 10)
+        "connectTv", 45, "disconnectTv", 15, "runBookmarklet", 45, "savePlayBookmark", 10, "pauseWhenPlaying", 20)
 
     static Run(slot) {
         if Presets.running {
@@ -70,6 +70,7 @@ class Presets {
             case "disconnectTv": return "disconnect the TV"
             case "runBookmarklet": return Presets.FilterBadge(step) ? "run the filter" : "run the bookmarklet"
             case "savePlayBookmark": return "save the play bookmark"
+            case "pauseWhenPlaying": return "pause when the video starts"
         }
         return step["do"]
     }
@@ -130,8 +131,30 @@ class Presets {
                 return Bookmarklet.Run(seconds * 1000, Presets.opened, Presets.FilterBadge(step))
             case "savePlayBookmark":
                 return Presets.SavePlayBookmark()
+            case "pauseWhenPlaying":
+                return Presets.PauseWhenPlaying(seconds, step.Has("key") ? step["key"] : "")
         }
         return { ok: false, why: "not an allowed step" }
+    }
+
+    ; Waits up to seconds for Windows to report the browser's video playing, and asks
+    ; for a pause at once. The key, if given, is pressed once at the end, and only when
+    ; that keeps the video still: when Windows reported no video for the browser, or
+    ; reported it playing and could not pause it. A video reported but never playing is
+    ; left alone, because a key such as Space would start it. The step never fails.
+    static PauseWhenPlaying(seconds, key) {
+        started := A_TickCount
+        answer := Playback.Ask("waitPause", seconds)
+        if answer.result = "paused"
+            return { ok: true, why: "" }
+        if key = "" || !Validate.InList(answer.result, "none,refused,not-offered,unknown,error,no-browser")
+            return { ok: true, why: "" }
+        ; A helper that gave no answer may have ended early: the key still waits for the time limit.
+        if Validate.InList(answer.result, "unknown,error,no-browser")
+            Sleep(Max(seconds * 1000 - (A_TickCount - started), 0))
+        Log.Write("pause when playing: pressed " key " (" answer.result ")")
+        Video.Press(Actions.KeyString(key, []))
+        return { ok: true, why: "" }
     }
 
     static Open(url, seconds) {

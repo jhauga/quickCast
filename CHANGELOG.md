@@ -2,6 +2,173 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.21.0] - 2026-12-29
+
+In a streaming video, **Up** goes full screen and **Down** goes back to the normal window. The plain-language guides are shorter: each step is one action, a way of doing a thing is said once, and each instruction lives in one place.
+
+### Changed
+
+- `config/programs.json`: in the `streamingVideo` block, **Up** is `video.fullScreen` and **Down** is `video.exitFullScreen`, in place of the player's volume. Neither goes the wrong way when pressed twice, also on a service whose key toggles full screen. The player's volume, with leaving full screen, joins the **Buttons** screen's likely list for **Streaming video**, in `laptop/gui/js/actions.js`. The demo's copy of the blocks and the cheat sheet follow.
+- The plain-language guides, made direct and DRY: one action a step, each way of doing a thing said once near the top (opening a Command Prompt, running a command, installing a download, reaching quickCast's tray menu), each instruction in one place, at most one link a section where possible, troubles in one table at the end, and no history. Their facts, their order in `README.md` and every heading another page links to are kept.
+  - `README.md`: **What it does** and **How it works** as one list, and the guide table folded into **Get started**, which also names the dev board's breadboard guide.
+  - `docs/test-with-the-tv.md`: quickCast is started once, in **Before you start**, and the emulator steps are left to the guide they come from.
+  - `docs/try-without-the-remote.md`: opening a Command Prompt is explained once.
+  - `docs/program-the-remote.md` is the one place for copying the program and pairing. `esp32/README.md` keeps the commands, versions and behaviour for developers, and links to it for the steps.
+  - `docs/build-the-remote.md`, `docs/set-up-the-laptop.md`, `docs/play-with-a-filter.md`, `docs/end-to-end-checklist.md`, `docs/index.md` and `hardware/wokwi/README.md`: the same rules. The Wokwi guide's troubles table moved to its end.
+- `docs/program-the-remote.md`: the key viewer passes every key on, so when it lists the keys and quickCast does nothing, quickCast is not running.
+
+### Added
+
+- Tests: **Up** and **Down** in a video in `tests/config.test.mjs` and `tests/ahk/run.ahk`.
+
+## [1.0.0-alpha.0.20.0] - 2026-12-29
+
+The remote's program runs on a common ESP32 dev board with an ESP-WROOM-32 module, for trying the buttons on breadboards with parts from a beginner's kit.
+
+### Added
+
+- `hardware/esp32-devkit-v1.json`: a 30-pin ESP32 dev board in the ESP32 DevKit V1 layout. It holds the board's two pin rows with their printed labels and GPIO numbers, the pins it leaves alone and why, and its pin for each of the 15 buttons, with the source of every fact. The buttons use GPIO 4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32 and 33, the only pins the board brings out that have a pull-up and are not needed by the chip.
+- `checkDevBoard` in `tools/lib/hardware.mjs`: every button on a pin the board brings out, with a pull-up, not one the chip reads while it starts, uses for its flash or for the USB serial port, and no pin twice. `npm run check` runs it.
+- A second table in `esp32/include/keymap.h`, used when `QUICKCAST_DEV_BOARD` is defined, with the dev board's pins and no wake buttons. The names and keys still come from `config/keymap.json` alone.
+- The `dev-board` environment in `esp32/platformio.ini`: Espressif's ESP32 Dev Module board file, `-DQUICKCAST_DEV_BOARD`, and the two Bluetooth libraries. CI builds it with the other two.
+- `hardware/breadboard-dev-board.md` and `hardware/breadboard-dev-board.svg`: the dev board and the 15 buttons on two breadboards, with small 6 mm buttons, generated and checked the way the Feather's layout is, and copied to the website. `docs/program-the-remote.md` and the parts list link to it.
+- Tests: the dev board's pins and each kind of wrong pin, its key map, its layout, a board that leaves no free hole beside a row, its table in `keymap.h` in Node and in `tests/host/keymap_h_dev_board_test.cpp`, its PlatformIO environment, that its build leaves out the Feather's parts and keeps them without the name, and a desktop compile of its build against the emulator's stand-in headers.
+
+### Changed
+
+- `esp32/src/remote/main.cpp`: built with `QUICKCAST_DEV_BOARD`, it leaves out the battery monitor, the NeoPixel and I2C power switches, and deep sleep. The Feather's build is unchanged.
+- `tools/lib/breadboard.mjs` draws either board, from a description of each layout. The Feather's guide and picture come out byte for byte as before.
+- `esp32/README.md` and `docs/developers.md`: the dev board, how to build and copy its program, what differs, and where its facts come from.
+
+## [1.0.0-alpha.0.19.1] - 2026-12-29
+
+From the owner's retest of 2026-12-29: **Home** did nothing on the laptop. quickCast had not started since 1.0.0-alpha.0.14.0, and said nothing about it.
+
+### Fixed
+
+- quickCast did not start. `Config.LoadAll` kept the loaded `services.json` in a variable named `services`. AutoHotkey reads names without regard to case, so that variable hid the `Services` class for the whole function, and the first `Services.Use` in it failed. The start ended there, after the error handler was in place and before the remote's keys and the screen, so a copy stayed running with no buttons, no screen and no message.
+- A button let go while quickCast was still reading where the laptop is lost its release. That reading can take longer than a tap, as the address of the page in front is read from the browser. A button with a hold then ran its hold action once its hold time had passed, so a tap on **Home** with the browser in front could end the session, and a button without a hold ignored its next press. A button now counts as down before the reading starts, and a release that arrives during it is acted on when the reading ends, as a tap.
+
+### Added
+
+- `--off-screen` for `quickCast.ahk`, with `--self-test`: the test window opens past the edge of every monitor, where WebView2 runs the page and nothing shows. `QUICKCAST_SELF_TEST=offscreen` makes `npm test` use it and skip only the test that copies the window from the screen. `QUICKCAST_SELF_TEST=0` still skips both.
+- Tests in `tests/ahk/run.ahk`: `Config.LoadAll` on a copy of the config folder, which no test called before, a button let go while the place is read, with and without a hold, and a planner that fails. In `tests/laptop.test.mjs`: no variable in `laptop/lib/` or `laptop/os/` hides a class or a function.
+
+### Changed
+
+- An error while quickCast is starting shows a message and closes quickCast, as a missing key map does. Before, the start ended at the error and the copy stayed running.
+- Three names that hid a class without harm are renamed: a loop variable in `WindowsOs.Classify`, and the `keys` parameter of `Video.LeaveFullScreen` and `Video.Press`.
+- `docs/developers.md`: the two faults, the new option and test setting, and that the names rule is now checked.
+
+## [1.0.0-alpha.0.19.0] - 2026-12-29
+
+A **Buttons** screen changes what any button does, for everywhere, a streaming video or the web browser, without editing a file.
+
+### Added
+
+- The **Buttons** screen, from **Settings**: the places at the top, the remote drawn with its buttons in the case's layout, and a card that says what the highlighted button's press and hold do there. OK on a button opens a panel at the side with its press, its hold and **Restore this button**. Choosing one lists every action in plain words, **Likely here** first, then in named groups. **Restore every button** puts back every place. It works with the remote's arrows, OK and Back, and with a mouse.
+- `config/buttons.json`, a personal file Git ignores, with `config/schemas/buttons.schema.json` and `config/examples/buttons.json`. A change for a place comes first, then the block in `programs.json`, then a change for everywhere, then `keymap.json`, for the press and the hold each. Home's press cannot be changed, and on quickCast's own screen the arrows, OK and Back always move around it. A hold of `none` takes the hold away. A damaged file is kept as it is and the buttons do what they came with.
+- `laptop/lib/ButtonMap.ahk`, and the messages `saveButton`, `restoreButton` and `restoreButtons`, with checks on the place, the slot and the action.
+- `laptop/gui/js/actions.js`: every action's name in plain words, in groups, with the likely ones for each place. The cheat sheet uses the same names.
+- Clicks: every item on the screen in front can be clicked, as OK chooses it.
+- Tests: the file's checks in Node and AutoHotkey, the mapping order, Home's press refused, saving, restoring one button and everything, a damaged file, the new messages, every action named once, the likely lists, the demo's copy of the blocks, and moving between buttons by their place. The self-test opens the Buttons screen in two places, a button's panel, Home's panel and the list of actions.
+- `docs/assets/screen/buttons.png`, made from the demo data by `node tools/gui-check.mjs --guide-pictures`.
+
+### Changed
+
+- The **Buttons** screen replaces **Buttons in each program**.
+- Moving up and down on a screen with items in places, as on the remote, goes to the nearest item, not the same place in the row.
+- A dialog's title no longer shrinks under a long list.
+- `docs/set-up-the-laptop.md`: **Change what a button does**, with a picture of the screen. The cheat sheet says it shows the buttons as they come. `docs/developers.md`: the screen, the file, the mapping order and the messages.
+
+## [1.0.0-alpha.0.18.0] - 2026-12-29
+
+Home has a **Quick Streaming** row: a tile for each streaming window open in the web browser, with a picture of the paused video, to bring it back full screen.
+
+### Added
+
+- The **Quick Streaming** row, the last on Home while a streaming window is open: the heading `Quick Streaming`, the line `Current open streaming services.`, and a tile per window, newest first. A tile shows a picture of the window, or the service's first letter when there is no picture, with the service's name and the page's title. OK on a tile brings the window back, full screen with the service's own key on a video page, and the video stays paused. **Close** on a highlighted tile closes that window.
+- `laptop/lib/Streams.ahk`: the list of streaming windows, kept up to date every 2 seconds and by **Minimize**. A window leaves it when it is gone or its page is on another site.
+- **Minimize** on a streaming page takes a 320 by 180 picture of the window, after the pause and before it goes down, with `PrintWindow` and GDI+, in memory only (`Os.WindowPicture`). A blank picture, as a protected video can give, is not kept. Home then opens with that window's tile highlighted.
+- `window.restore`: brings back the streaming window minimized last. No button has it by default.
+- The messages `streamPicture`, `windowButton` and `go` with `focus` to the screen, and `openStream` and `closeStream` from it. The state message lists the windows without their pictures.
+- Tests: the list with stand-in windows (added, updated, kept when the address cannot be read, taken off when gone or on another site), pictures sent once and again to a new screen and never in the state or the log, a blank picture, OK and Close on a tile, `window.restore`, and the screen's rows and pictures in `tests/gui.test.mjs`. The self-test opens Home with the row and a tile highlighted.
+- `node tools/gui-check.mjs --guide-pictures`, which makes `docs/assets/screen/home-quick-streaming.png` from the demo data.
+
+### Changed
+
+- Home scrolls by whole rows when it is taller than the screen, keeps the highlighted row clear of a fade at the bottom while more rows are below, and places the row again after a resize.
+- **Minimize** and **Close** on quickCast's own screen are passed to the screen, which closes a highlighted Quick Streaming window or shows its note.
+- `docs/set-up-the-laptop.md`: the row, with a picture of Home, and what OK and Close do on a tile. The cheat sheet says what **Close** does on a tile. `docs/developers.md`: the list, its messages, and where pictures live and where they never go.
+
+## [1.0.0-alpha.0.17.0] - 2026-12-29
+
+The two volume buttons are now **Minimize** and **Close**, the buttons at the top right of a window, with keys of their own.
+
+### Added
+
+- **Minimize** (`window.minimize`) and **Close** (`window.close`), `laptop/lib/FrontWindow.ahk`: for the window in front, as its own buttons do, then quickCast's Home comes forward without starting a TV connection. **Minimize** first asks the web browser through Windows to pause a video that is playing. **Close** leaves a window that does not close within 2 seconds in front, with a note, so a question such as whether to save can be answered. On quickCast's own screen both only show a note, and the desktop and the taskbar are never touched. `Os.MinimizeWindow` and `Os.IsShellWindow`.
+- The keys `Pause` (keyboard page, 0x48) and `Browser_Stop` (consumer page, AC Stop, 0x226) in the key map schema, the laptop's key checks, `keymap.h`, the on-screen remote's and the receiver's key table, the Wokwi checks and the key viewer. Why these two, from Microsoft's own tables, is in `docs/developers.md`.
+- Tests: Minimize on a playing video, on a paused one and on another program, Close on a window that closes and one that does not, quickCast's own screen, the desktop, and Home without a TV connection, all with stand-ins. The two keys in the host tests and the emulator tests. In the Wokwi model, Minimize on a playing and a paused video, Close on the video, and both on quickCast's tiles.
+
+### Changed
+
+- `config/keymap.json`: `volumeUp` and `volumeDown` are `close` and `minimize`, on the same pins, with the same wake flags. Minimize is on the left and Close on the right, in the order Windows shows them. The volume actions stay in the list of actions, for any button. In a video, **Up** and **Down** still change the player's volume.
+- The two buttons show a short line and an X on the on-screen remote, on the screen's test-mode remote and on the cheat sheet. The Wokwi model's buttons, labels and small screen follow, and its bottom line says what Minimize and Close did.
+- The link tests write a usage above 0xFF with four hex digits, as the link does.
+- The guides: every button list that named the volume buttons, **Minimize and Close** in `docs/set-up-the-laptop.md` with a line that the TV's own remote sets the volume, and two rows in `docs/end-to-end-checklist.md`.
+
+## [1.0.0-alpha.0.16.0] - 2026-12-29
+
+Holding **Home** ends the session, and holding **Left** or **Right** in a video changes the episode.
+
+### Added
+
+- `session.end`, Home's hold: pauses a video that is playing, asks every window of the web browser to close as its own Close button would, forces only the windows still open after 5 seconds, then disconnects the TV. It closes the browser when no TV is connected too, and shows one note, such as `Closed the web browser. Disconnected from the TV`. `laptop/lib/Session.ahk`, with `Os.WindowsOf`, `Os.CloseWindow`, `Os.WindowExists` and `Os.EndProgramOf`.
+- A press and a hold per program: a button in `programs.json` may be `{ "press", "hold", "holdMs" }`, with `holdMs` from 800 to 5000 and 2000 when not given. In a video, **Left** holds for the previous episode and **Right** for the next.
+- Tests in `tests/ahk/run.ahk`: a short and a long **Left** and **Right** in a video, the arrows elsewhere, mouse mode in both places, Home's hold time against the arrows' own, the whole path from a key to the episode note, and ending the session with and without a TV, with stand-ins for every window and the TV. In Node: the new hold in the key map, a hold shorter than 800 ms, and a hold with no press.
+
+### Changed
+
+- Where the laptop is, and so what a button does and whether it has a hold, is read once, when the button goes down. A button with a hold acts when let go and does not repeat, as Home always has. Mouse mode gets every down and up of the buttons it handles.
+- `config/keymap.json`: Home's hold is `session.end`, and the key map checks require it. The Disconnect tile and the `disconnectTv` step still only disconnect. The Settings screen calls the hold time **Hold Home to end the session for**, and the Disconnect tile says **Holding Home also closes the browser**.
+- `Tv.Disconnect` can leave its note to the caller, and records whether a TV was connected.
+- The guides say what holding **Home** does now, and that it closes every window of the web browser. The cheat sheet shows each press and hold, and `docs/set-up-the-laptop.md` says how the episode is changed and what the note means. `docs/developers.md`: holds per place and ending the session.
+
+## [1.0.0-alpha.0.15.0] - 2026-12-29
+
+A preset can pause a video the moment it starts, and the episode actions ask the web browser through Windows before anything else.
+
+### Added
+
+- `laptop/os/windows-playback.ps1`, the playback helper: asks Windows about the default browser's media session through `Windows.Media.Control`. It reports whether the session plays and whether it offers pause, next and previous, asks for a pause, waits for the session to play and then pauses it, and asks for the next or the previous item when offered. It never asks for play and never toggles. `Os.Playback` runs it, and `laptop/lib/Playback.ahk` reads its answer and writes one log line per use.
+- The preset step `pauseWhenPlaying`, **Pause when the video starts** on the Presets screen: it waits up to its time limit for Windows to report the browser's video playing and pauses it at once. Its optional `key` is pressed once at the end, only when Windows reported no video for the browser or could not pause it, never for a video reported paused.
+- The episode actions try the browser through Windows first, then the key the service documents, then, for the previous episode, the video quickCast saw before in the same window. When none applies, a note says `quickCast has no way to change the episode on` and the service's name.
+- Tests with a stand-in for the helper: every answer it can give for the new step and for both episode actions, and that nothing presses a play or pause key when the answer is `none` and no key was given. The step in `tests/config.test.mjs` and its text on the screen in `tests/gui.test.mjs`.
+
+### Changed
+
+- `docs/play-with-a-filter.md`: the **Start paused** idea uses the new step. `docs/developers.md`: the playback helper, its requests and what is not known yet, the new step, and the order the episode actions follow.
+
+## [1.0.0-alpha.0.14.0] - 2026-12-28
+
+The remote's buttons do the same in a video on every streaming service, and **Back** in a video goes to the service's home page.
+
+### Added
+
+- `config/services.json` and `config/schemas/services.schema.json`: the streaming services quickCast knows, with the sites that belong to each, its home page, its video addresses, and the key its own help page gives for each video action, with the page's address and the day it was read. It starts with Netflix and YouTube, from their keyboard shortcut pages read on 2026-12-28. `general` holds the keys for other sites: `Space`, the arrows and `Escape`. No key goes in without its source: the schema, `Validate.Services` and `npm run check:config` refuse one.
+- Video actions that mean the same on every service: `video.playPause`, `video.jumpBack`, `video.jumpForward`, `video.volumeUp`, `video.volumeDown`, `video.fullScreen`, `video.exitFullScreen`, `video.nextEpisode` and `video.previousEpisode`. Each presses the key the service in front documents, or else the general key. Where no key is known, the episode actions show a note that names the service and press nothing, and full screen presses `F11`.
+- `video.serviceHome`: leaves full screen, then opens the service's home page in the same tab through the address bar. On a site with no entry it opens a web app from `apps.json` on the same site, or the site's root.
+- The `video` match in `programs.json`: the address starts with a service's video address, or the web browser is full screen.
+- `laptop/lib/Services.ahk`, and `BrowserPage.TypeAddress`, the address bar code that `runBookmarklet` and **Back** share.
+- The cheat sheet's **Keys in streaming video** table: every service's keys side by side, the keys for other sites, and where each service's keys come from.
+- Tests: the table's schema, a key without its source or its date, a site in two services, and a home page on another site in `tests/config.test.mjs`. In `tests/ahk/run.ahk`, with stand-ins that press nothing: the same button on Netflix, on YouTube and on another site, the general keys, the episode note, full screen, **Back**'s home page in all three cases, a page that is not a service, and which block matches.
+
+### Changed
+
+- `config/programs.json`: one `streamingVideo` block for a video on any service, in place of the Netflix block. **OK** plays or pauses, **Left** and **Right** jump, **Up** and **Down** change the player's volume, and **Back** goes to the service's home page. The jumps and the volume repeat while held. On a page with no video, **Back** still goes back a page.
+- `docs/set-up-the-laptop.md`: **Watching a video**, and **Preset 3** in place of **Back** for leaving full screen before saving a bookmark. `docs/developers.md`: the services table, the video actions, the `video` match and the address bar.
+
 ## [1.0.0-alpha.0.13.1] - 2026-12-28
 
 From the owner's second two-computer test, of 2026-12-28: Preset 1 did not work on the laptop.

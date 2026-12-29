@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "quickCast actions",
-  "description": "What a button can do. Shared by keymap.json and programs.json.",
+  "description": "What a button can do. Shared by keymap.json and programs.json. A video action presses the key that the streaming service in front documents, from services.json.",
   "definitions": {
     "actionName": {
       "description": "A named action that the laptop app carries out.",
@@ -16,6 +16,10 @@
         "home",
         "tv.connect",
         "tv.disconnect",
+        "session.end",
+        "window.minimize",
+        "window.close",
+        "window.restore",
         "mouse.toggle",
         "bookmark.save",
         "preset.1",
@@ -27,6 +31,16 @@
         "browser.back",
         "browser.nextTab",
         "video.exitFullScreenThenBack",
+        "video.playPause",
+        "video.jumpBack",
+        "video.jumpForward",
+        "video.volumeUp",
+        "video.volumeDown",
+        "video.fullScreen",
+        "video.exitFullScreen",
+        "video.nextEpisode",
+        "video.previousEpisode",
+        "video.serviceHome",
         "none"
       ]
     },
@@ -55,6 +69,30 @@
       "oneOf": [
         { "$ref": "#/definitions/actionName" },
         { "$ref": "#/definitions/sendKeys" }
+      ]
+    },
+    "holdMs": {
+      "description": "How long the button must be held, in milliseconds. 800 or more, so a key release that arrives late never turns a press into a hold.",
+      "type": "integer",
+      "minimum": 800,
+      "maximum": 5000
+    },
+    "pressHold": {
+      "description": "A press, and a hold after holdMs, 2000 when not given. A button with a hold acts when it is let go, and does not repeat.",
+      "type": "object",
+      "properties": {
+        "press": { "$ref": "#/definitions/action" },
+        "hold": { "$ref": "#/definitions/action" },
+        "holdMs": { "$ref": "#/definitions/holdMs" }
+      },
+      "required": ["press", "hold"],
+      "additionalProperties": false
+    },
+    "buttonAction": {
+      "description": "What a button does in one place: an action, a key press, or a press and a hold.",
+      "oneOf": [
+        { "$ref": "#/definitions/action" },
+        { "$ref": "#/definitions/pressHold" }
       ]
     }
   }

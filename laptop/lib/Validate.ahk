@@ -3,12 +3,14 @@
 ; or damaged file can never open an address or program that is not allowed.
 
 class Validate {
-    static ACTIONS := "move.up,move.down,move.left,move.right,select,back,home,tv.connect,tv.disconnect,"
+    static ACTIONS := "move.up,move.down,move.left,move.right,select,back,home,tv.connect,tv.disconnect,session.end,window.minimize,window.close,window.restore,"
         . "mouse.toggle,bookmark.save,preset.1,preset.2,preset.3,media.playPause,media.volumeUp,"
-        . "media.volumeDown,browser.back,browser.nextTab,video.exitFullScreenThenBack,none"
+        . "media.volumeDown,browser.back,browser.nextTab,video.exitFullScreenThenBack,video.playPause,video.jumpBack,"
+        . "video.jumpForward,video.volumeUp,video.volumeDown,video.fullScreen,video.exitFullScreen,video.nextEpisode,"
+        . "video.previousEpisode,video.serviceHome,none"
     static KEY_PATTERN := "^([a-z0-9]|Space|Enter|Escape|Tab|Backspace|Up|Down|Left|Right|Home|End|PgUp|PgDn|F([1-9]|1[0-2])|Media_Play_Pause|Volume_Up|Volume_Down|Volume_Mute)$"
-    static REMOTE_KEYS := "F13,F14,F15,F16,F17,F18,F19,F20,F21,F22,F23,F24,Media_Play_Pause,Volume_Up,Volume_Down,Volume_Mute"
-    static STEPS := "openPage,openBookmark,openApp,waitForWindow,pressKey,fullScreen,toggleFullScreen,checkSubtitles,showMessage,connectTv,disconnectTv,runBookmarklet,savePlayBookmark"
+    static REMOTE_KEYS := "F13,F14,F15,F16,F17,F18,F19,F20,F21,F22,F23,F24,Media_Play_Pause,Volume_Up,Volume_Down,Volume_Mute,Pause,Browser_Stop"
+    static STEPS := "openPage,openBookmark,openApp,waitForWindow,pressKey,fullScreen,toggleFullScreen,checkSubtitles,showMessage,connectTv,disconnectTv,runBookmarklet,savePlayBookmark,pauseWhenPlaying"
 
     static IsId(value) => !IsObject(value) && RegExMatch(value, "^[a-z][A-Za-z0-9]*$")
     static IsHttpUrl(value) => !IsObject(value) && RegExMatch(value, "^https?://\S+$") && StrLen(value) <= 2048
@@ -32,8 +34,20 @@ class Validate {
         return true
     }
 
-    ; An action in programs.json: a name, or {send, modifiers}.
+    ; What a button does in programs.json: an action, or a press and a hold:
+    ; {press, hold, holdMs}, with holdMs from 800 to 5000.
     static IsButtonAction(value) {
+        if !(value is Map) || !value.Has("press")
+            return Validate.IsSingleAction(value)
+        for key in value
+            if !Validate.InList(key, "press,hold,holdMs")
+                return false
+        return value.Has("hold") && Validate.IsSingleAction(value["press"]) && Validate.IsSingleAction(value["hold"])
+            && (!value.Has("holdMs") || Validate.IsInt(value["holdMs"], 800, 5000))
+    }
+
+    ; One action: a name, or {send, modifiers}.
+    static IsSingleAction(value) {
         if !IsObject(value)
             return Validate.IsAction(value)
         if !(value is Map) || !value.Has("send") || !Validate.IsKeyName(value["send"])
@@ -73,8 +87,8 @@ class Validate {
                 errors.Push(where ": hold action not allowed")
             else if action["press"] = "home" {
                 homes += 1
-                if !action.Has("hold") || action["hold"] != "tv.disconnect"
-                    errors.Push(where ": Home must disconnect when held")
+                if !action.Has("hold") || action["hold"] != "session.end"
+                    errors.Push(where ": Home must end the session when held")
             }
             ids[button["id"]] := true, keysSeen[button["key"]] := true, pins[button["pin"]] := true
         }
@@ -98,7 +112,7 @@ class Validate {
             if !match.Count
                 errors.Push(where ": match is empty")
             for key, value in match {
-                ok := key = "browser" ? value == Json.True
+                ok := key = "browser" || key = "video" ? value == Json.True
                     : key = "exe" ? Validate.IsExeName(value)
                     : key = "urlStartsWith" ? Validate.IsHttpUrl(value) || RegExMatch(value, "^https?://$")
                     : key = "titleContains" ? Validate.IsText(value)
@@ -116,6 +130,68 @@ class Validate {
             }
         }
         return errors
+    }
+
+    ; services.json: a key goes in only with the help page it came from and the day it was read.
+    static Services(data) {
+        if !(data is Map) || !data.Has("services") || !(data["services"] is Array) || !data.Has("general") || !(data["general"] is Map)
+            return ["services.json has no service list or no general keys"]
+        errors := []
+        for action, key in data["general"]
+            if !Validate.InList(action, Services.ACTIONS) || !Validate.IsServiceKey(key, false)
+                errors.Push("general key for " action " not allowed")
+        ids := Map()
+        for service in data["services"] {
+            where := "service " A_Index
+            if !(service is Map) || !service.Has("id") || !Validate.IsId(service["id"]) || ids.Has(service["id"])
+                || !service.Has("name") || !Validate.IsText(service["name"], 40) {
+                errors.Push(where ": id or name missing, badly formed or used twice")
+                continue
+            }
+            ids[service["id"]] := true
+            if !service.Has("hosts") || !(service["hosts"] is Array) || !service["hosts"].Length
+                errors.Push(where ": no hosts")
+            else
+                for host in service["hosts"]
+                    if IsObject(host) || !RegExMatch(host, "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$")
+                        errors.Push(where ": host not allowed")
+            if !service.Has("home") || !Validate.IsHttpUrl(service["home"])
+                errors.Push(where ": home must be an http or https address")
+            if !service.Has("video") || !(service["video"] is Array) || !service["video"].Length
+                errors.Push(where ": no video addresses")
+            else
+                for start in service["video"]
+                    if !Validate.IsHttpUrl(start)
+                        errors.Push(where ": video address not allowed")
+            if !service.Has("keys") || !(service["keys"] is Map) {
+                errors.Push(where ": no keys")
+                continue
+            }
+            for action, key in service["keys"]
+                if !Validate.InList(action, Services.ACTIONS) || !Validate.IsServiceKey(key, true)
+                    errors.Push(where ": key for " action " not allowed, or without its source")
+            for name in service
+                if !Validate.InList(name, "id,name,hosts,home,video,videoSource,keys")
+                    errors.Push(where ": unknown field " name)
+        }
+        return errors
+    }
+
+    ; {send, modifiers}, and with documented also source, read and an optional note.
+    static IsServiceKey(key, documented) {
+        if !(key is Map) || !key.Has("send") || !Validate.IsKeyName(key["send"])
+            return false
+        if key.Has("modifiers") && !Validate.IsModifiers(key["modifiers"])
+            return false
+        if documented && (!key.Has("source") || IsObject(key["source"]) || !RegExMatch(key["source"], "^https://\S+$")
+            || !key.Has("read") || IsObject(key["read"]) || !RegExMatch(key["read"], "^\d{4}-\d{2}-\d{2}$"))
+            return false
+        if key.Has("note") && !Validate.IsText(key["note"], 120)
+            return false
+        for name in key
+            if !Validate.InList(name, documented ? "send,modifiers,source,read,note" : "send,modifiers")
+                return false
+        return true
     }
 
     static Settings(data) {
@@ -139,6 +215,36 @@ class Validate {
         for key in data
             if !rules.Has(key)
                 errors.Push("unknown setting " key)
+        return errors
+    }
+
+    ; buttons.json: known places, buttons the key map has, and allowed actions. Home's press
+    ; is never changed.
+    static Buttons(data) {
+        if !(data is Map) || !data.Has("places") || !(data["places"] is Map)
+            return ["buttons.json has no places"]
+        errors := []
+        homeId := Config.HomeId()
+        for place, changed in data["places"] {
+            if !Validate.InList(place, ButtonMap.PLACE_IDS) || !(changed is Map) {
+                errors.Push("unknown place " place)
+                continue
+            }
+            for id, entry in changed {
+                if !Config.buttons.Has(id) || !(entry is Map) || !entry.Count {
+                    errors.Push(place ": no button " id)
+                    continue
+                }
+                if id = homeId && entry.Has("press")
+                    errors.Push(place ": Home's press cannot be changed")
+                for key, value in entry {
+                    ok := key = "holdMs" ? Validate.IsInt(value, 800, 5000)
+                        : Validate.InList(key, "press,hold") && Validate.IsSingleAction(value)
+                    if !ok
+                        errors.Push(place ": " id " " key " not allowed")
+                }
+            }
+        }
         return errors
     }
 
@@ -225,7 +331,7 @@ class Validate {
             "openPage", "url", "openBookmark", "bookmark", "openApp", "app",
             "waitForWindow", "titleContains,exe", "pressKey", "key,modifiers",
             "fullScreen", "key", "toggleFullScreen", "key", "checkSubtitles", "", "connectTv", "", "disconnectTv", "",
-            "showMessage", "text,seconds", "runBookmarklet", "filterBadge", "savePlayBookmark", "")
+            "showMessage", "text,seconds", "runBookmarklet", "filterBadge", "savePlayBookmark", "", "pauseWhenPlaying", "key")
         kind := step["do"]
         for key, value in step {
             if key = "do"
@@ -254,7 +360,7 @@ class Validate {
                     return "key not allowed"
                 if step.Has("modifiers") && !Validate.IsModifiers(step["modifiers"])
                     return "modifiers not allowed"
-            case "fullScreen", "toggleFullScreen":
+            case "fullScreen", "toggleFullScreen", "pauseWhenPlaying":
                 if step.Has("key") && !Validate.IsKeyName(step["key"])
                     return "key not allowed"
             case "runBookmarklet":

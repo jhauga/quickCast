@@ -2,7 +2,7 @@
 
 The program that runs on the remote's board. It sends each button as a Bluetooth keyboard key, reports the battery level, and sleeps when not in use. What a key does is decided by the laptop, so changing an action never means reprogramming the remote.
 
-New to this? [Program the remote](../docs/program-the-remote.md) covers the same ground in plain steps: installing the tools, copying the program to the board, pairing it, and the first button press.
+New to this? [Program the remote](../docs/program-the-remote.md) gives the plain steps: installing the tools, copying the program to the board, pairing it, and the first button press.
 
 ## Versions
 
@@ -19,56 +19,39 @@ New to this? [Program the remote](../docs/program-the-remote.md) covers the same
 
 All are pinned in `platformio.ini`.
 
-## Build
+## Build and copy to the board
 
-1. Install PlatformIO: the **PlatformIO IDE** extension for VS Code (this repository recommends it), or PlatformIO Core from the command line:
+Install PlatformIO: the **PlatformIO IDE** extension for VS Code (this repository recommends it), or PlatformIO Core from the command line:
 
-   ```text
-   pip install platformio==6.2.0
-   ```
+```text
+pip install platformio==6.2.0
+```
 
-2. Build from this folder:
+From this folder, build, then copy to the board over a USB-C cable that carries data:
 
-   ```text
-   pio run -e remote
-   ```
+```text
+pio run -e remote
+pio run -e remote -t upload
+```
 
-   The first build downloads the ESP32 tools, which takes several minutes.
-
-## Copy it to the board
-
-1. Connect the board with a USB-C cable that carries data.
-2. Run:
-
-   ```text
-   pio run -e remote -t upload
-   ```
-
-3. If the upload cannot find the board, put it into its bootloader: hold the **Boot** button, press and release **Reset**, then release **Boot**. Run the upload again, then press **Reset**.
+The first build downloads the ESP32 tools, which takes several minutes. If the upload cannot find the board, put it into its bootloader with **Boot** and **Reset**, as in [If something goes wrong](../docs/program-the-remote.md#if-something-goes-wrong).
 
 ## First test on the bare board
 
-Do this before wiring or soldering any button. It checks that Windows sees the keys and the battery level from this board and library. Stop and report if any step fails.
+Before any button is wired or soldered, `first-test` checks that Windows sees `F13`, `F24`, `Media_Play_Pause` and the battery level from this board and library. Plug the battery in, then:
 
-1. Plug the battery in, then copy the test to the board:
+```text
+pio run -e first-test -t upload
+pio device monitor
+```
 
-   ```text
-   pio run -e first-test -t upload
-   pio device monitor
-   ```
+The monitor prints `quickCast first test` and the battery monitor chip it found. Pairing **quickCast Test**, pressing **Boot** and reading the battery level follow [Run the first test](../docs/program-the-remote.md#4-run-the-first-test). Its last step unpairs **quickCast Test**, because Windows remembers a keyboard's description, and the library's guide says to "fully unpair before flashing a new descriptor".
 
-   The monitor prints `quickCast first test` and the battery monitor chip it found.
-
-2. In Windows, open **Settings**, **Bluetooth & devices**, **Add device**, **Bluetooth**, and choose **quickCast Test**.
-3. Close quickCast if it is running, then open `tools/firmware/key-viewer.ahk`.
-4. Press the board's **Boot** button. The key viewer should list `F13`, then `F24`, then `Media_Play_Pause`. Music or video playing on the laptop pauses or plays.
-5. In **Bluetooth & devices**, **quickCast Test** should show a battery percentage.
-6. Write down what you saw in `docs/developers.md`, under **Firmware results**.
-7. Remove **quickCast Test** from **Bluetooth & devices** before copying the real firmware. Windows remembers a keyboard's description, and the library's guide says to "fully unpair before flashing a new descriptor".
+Stop and report if any check fails, and record what you saw in `docs/developers.md`, under **Firmware results**.
 
 ## The remote
 
-After `pio run -e remote -t upload`, pair **quickCast Remote** the same way.
+After `pio run -e remote -t upload`, pair **quickCast Remote** as in [Connect the remote to the laptop](../docs/program-the-remote.md#6-connect-the-remote-to-the-laptop).
 
 | Behaviour | Detail |
 | --- | --- |
@@ -77,6 +60,22 @@ After `pio run -e remote -t upload`, pair **quickCast Remote** the same way.
 | Sleep | After 5 minutes with no button pressed. The NeoPixel and I2C power are switched off first, and every key is released |
 | Wake | Any of the 12 wake buttons. The key of the button that woke it is sent once Windows reconnects |
 | Connection lost | Every key is released, so nothing stays held down on the laptop |
+
+## On an ESP32 dev board
+
+The same program runs on an ESP32 dev board with an ESP-WROOM-32 module, for trying the buttons on breadboards. [The dev board's breadboard guide](../hardware/breadboard-dev-board.md) gives its pins and wiring.
+
+```text
+pio run -e dev-board -t upload
+```
+
+| Behaviour | On the dev board |
+| --- | --- |
+| Keys | The same keys as the remote, from the dev board's own pins |
+| Battery | None. The keyboard library reports 100% |
+| Sleep | Never. USB powers the board, from the computer or any charger |
+
+It builds for Espressif's own board file, ESP32 Dev Module (`esp32dev`), with only the two Bluetooth libraries.
 
 ## Checks with the board
 
@@ -94,6 +93,7 @@ TODO: put the laptop to sleep and check whether a remote button wakes it.
 
 ## For developers
 
-- `include/keymap.h` is generated from `config/keymap.json`. Never edit it by hand.
+- `include/keymap.h` is generated from `config/keymap.json`. Never edit it by hand. Its second table, used when `QUICKCAST_DEV_BOARD` is defined, takes the dev board's pins from `hardware/esp32-devkit-v1.json`.
+- `QUICKCAST_DEV_BOARD` leaves out of `src/remote/main.cpp` everything only the Feather has: the battery monitor, the NeoPixel and I2C power switches, and deep sleep, whose wake on any of several pins going low the original ESP32 cannot do.
 - `include/remote_logic.h` holds debouncing, the sleep decision, the wake button and the battery level. It compiles on a desktop computer: `node tools/host-tests.mjs` runs `tests/host/` with `g++` or `clang++`.
 - Deep sleep uses `ext1` wake on low, with the internal pull-ups kept on through sleep by leaving the RTC peripheral power domain on, as in ESP-IDF's deep sleep example. The original ESP32 cannot wake on any of several pins going low, which is one reason for the ESP32-S3.

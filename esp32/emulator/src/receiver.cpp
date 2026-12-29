@@ -51,6 +51,7 @@ const Socket kNoSocket = -1;
 #ifdef _WIN32
 static_assert(VK_F13 == 0x7C && VK_F24 == 0x87, "hid_keys.h: function keys");
 static_assert(VK_MEDIA_PLAY_PAUSE == 0xB3 && VK_VOLUME_UP == 0xAF && VK_VOLUME_DOWN == 0xAE && VK_VOLUME_MUTE == 0xAD, "hid_keys.h: media keys");
+static_assert(VK_PAUSE == 0x13 && VK_BROWSER_STOP == 0xA9, "hid_keys.h: Pause and Browser Stop");
 #endif
 
 namespace {

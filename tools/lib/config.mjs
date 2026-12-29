@@ -10,15 +10,16 @@ export const SCHEMA_DIR = join(CONFIG_DIR, "schemas");
 export const EXAMPLES_DIR = join(CONFIG_DIR, "examples");
 export const KEYMAP_PATH = join(CONFIG_DIR, "keymap.json");
 export const PROGRAMS_PATH = join(CONFIG_DIR, "programs.json");
+export const SERVICES_PATH = join(CONFIG_DIR, "services.json");
 export const HEADER_PATH = join(ROOT, "esp32", "include", "keymap.h");
 
 // ESP32-S3 pins that can wake the chip from deep sleep (RTC GPIO 0-21).
 export const RTC_GPIO_MAX = 21;
 
 // Personal files: kept out of Git, created from config/examples/ on first run.
-export const PERSONAL_FILES = ["settings", "apps", "bookmarks", "presets"];
+export const PERSONAL_FILES = ["settings", "apps", "bookmarks", "presets", "buttons"];
 
-const SCHEMA_NAMES = ["actions", "keymap", "programs", "settings", "apps", "bookmarks", "presets"];
+const SCHEMA_NAMES = ["actions", "keymap", "programs", "services", "settings", "apps", "bookmarks", "presets", "buttons"];
 
 // HID usage page and usage ID for every key the schema allows.
 // Keyboard page 0x07 and Consumer page 0x0C, from the USB HID Usage Tables.
@@ -39,6 +40,9 @@ export const HID_USAGES = {
   Volume_Up: { page: 0x0c, usage: 0xe9 },
   Volume_Down: { page: 0x0c, usage: 0xea },
   Volume_Mute: { page: 0x0c, usage: 0xe2 },
+  // Pause: keyboard page, Keyboard Pause. Browser_Stop: consumer page, AC Stop.
+  Pause: { page: 0x07, usage: 0x48 },
+  Browser_Stop: { page: 0x0c, usage: 0x226 },
 };
 
 export function rel(path) {
@@ -126,8 +130,8 @@ export function validateKeymap(keymap) {
   const homes = buttons.filter((b) => b.action.press === "home");
   if (homes.length !== 1) {
     errors.push(`exactly one button must have the press action "home", found ${homes.length}`);
-  } else if (homes[0].action.hold !== "tv.disconnect") {
-    errors.push(`${homes[0].name} must have the hold action "tv.disconnect", so a hold always disconnects`);
+  } else if (homes[0].action.hold !== "session.end") {
+    errors.push(`${homes[0].name} must have the hold action "session.end", so a hold always ends the session`);
   }
   return errors;
 }
@@ -148,8 +152,48 @@ export function validatePrograms(programs, keymap) {
   return errors;
 }
 
+// The host of an http or https address, in lower case and without a port, or "".
+export function hostOf(url) {
+  const match = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(url);
+  return match ? match[1].toLowerCase() : "";
+}
+
+export function validateServices(services) {
+  const errors = schemaErrors("services", services);
+  if (errors.length) return errors;
+  for (const id of duplicates(services.services, (s) => s.id)) errors.push(`service id "${id}" is used more than once`);
+  const owners = new Map();
+  for (const service of services.services) {
+    for (const host of service.hosts) {
+      if (owners.has(host)) errors.push(`${host} belongs to both ${owners.get(host)} and ${service.id}`);
+      owners.set(host, service.id);
+    }
+    if (!service.hosts.includes(hostOf(service.home))) errors.push(`${service.id}: its home page is not on one of its hosts`);
+    for (const start of service.video) {
+      if (!service.hosts.includes(hostOf(start))) errors.push(`${service.id}: the video address ${start} is not on one of its hosts`);
+    }
+  }
+  return errors;
+}
+
 export function validateSettings(settings) {
   return schemaErrors("settings", settings);
+}
+
+// The buttons changed on the Buttons screen: every id is a button in the key map, and
+// Home's press is never changed, so Home always opens quickCast.
+export function validateButtons(buttons, keymap) {
+  const errors = schemaErrors("buttons", buttons);
+  if (errors.length || !keymap) return errors;
+  const ids = new Set(keymap.buttons.map((b) => b.id));
+  const home = homeButton(keymap);
+  for (const [place, changed] of Object.entries(buttons.places)) {
+    for (const [id, entry] of Object.entries(changed)) {
+      if (!ids.has(id)) errors.push(`${place}: no button with id "${id}" in keymap.json`);
+      if (home && id === home.id && "press" in entry) errors.push(`${place}: ${home.name}'s press cannot be changed, so it always opens quickCast`);
+    }
+  }
+  return errors;
 }
 
 export function validateApps(apps) {
@@ -185,7 +229,7 @@ export function validatePresets(presets, { apps, bookmarks } = {}) {
   return errors;
 }
 
-// Validates a set of personal files (settings, apps, bookmarks, presets) found in one folder.
+// Validates a set of personal files (settings, apps, bookmarks, presets, buttons) found in one folder.
 // Missing files are skipped. Returns { checked: [paths], errors: [messages] }.
 export function validatePersonalFolder(folder) {
   const checked = [];
@@ -205,6 +249,7 @@ export function validatePersonalFolder(folder) {
   const appErrors = data.apps ? validateApps(data.apps) : [];
   const bookmarkErrors = data.bookmarks ? validateBookmarks(data.bookmarks) : [];
   if (data.settings) report("settings", validateSettings(data.settings));
+  if (data.buttons) report("buttons", validateButtons(data.buttons, existsSync(KEYMAP_PATH) ? readJson(KEYMAP_PATH) : undefined));
   if (data.apps) report("apps", appErrors);
   if (data.bookmarks) report("bookmarks", bookmarkErrors);
   if (data.presets) {

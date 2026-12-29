@@ -2,16 +2,16 @@
   "$schema": "./schemas/programs.schema.json",
   "programs": [
     {
-      "id": "netflixVideo",
-      "name": "Netflix, video playing",
-      "match": { "browser": true, "urlStartsWith": "https://www.netflix.com/watch/" },
+      "id": "streamingVideo",
+      "name": "Streaming video",
+      "match": { "browser": true, "video": true },
       "buttons": {
-        "up": { "send": "Up" },
-        "down": { "send": "Down" },
-        "left": { "send": "Left" },
-        "right": { "send": "Right" },
-        "ok": { "send": "Space" },
-        "back": "video.exitFullScreenThenBack"
+        "up": "video.fullScreen",
+        "down": "video.exitFullScreen",
+        "left": { "press": "video.jumpBack", "hold": "video.previousEpisode", "holdMs": 2000 },
+        "right": { "press": "video.jumpForward", "hold": "video.nextEpisode", "holdMs": 2000 },
+        "ok": "video.playPause",
+        "back": "video.serviceHome"
       }
     },
     {

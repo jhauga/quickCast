@@ -38,7 +38,11 @@ function screens(app) {
     ["Keyboard", () => app.keyboard({ label: "Test", value: "Example", maxLength: 40 }, () => {})],
     ["Address keyboard", () => app.keyboard({ label: "Address", value: "https://", mode: "url" }, () => {})],
     ["Settings", () => app.push({ id: "settings" })],
-    ["Programs", () => app.push({ id: "programs" })],
+    ["Buttons", () => app.push({ id: "buttons" })],
+    ["Buttons, streaming video", () => app.push({ id: "buttons", place: "video" })],
+    ["A button's panel", () => (app.push({ id: "buttons" }), app.push({ id: "buttonEdit", place: "everywhere", button: "bookmark" }))],
+    ["Home's panel", () => (app.push({ id: "buttons" }), app.push({ id: "buttonEdit", place: "everywhere", button: "home" }))],
+    ["Pick an action", () => (app.push({ id: "buttons" }), app.push({ id: "buttonEdit", place: "video", button: "right" }), app.push({ id: "actionPick", place: "video", button: "right", slot: "hold" }))],
     ["Setup check", () => (app.push({ id: "setup" }), app.receive({ type: "setup", items: DEMO_SETUP }))],
     ["Setup check, waiting", () => app.push({ id: "setup" })],
     ["Confirm", () => app.push({ id: "confirm", title: "Sure?", message: "Test", confirmLabel: "Yes", onConfirm: () => {} })],
@@ -47,6 +51,7 @@ function screens(app) {
     ["No TV connected", () => app.receive({ type: "connect", phase: "failed", detail: "No TV connected in time" })],
     ["Disconnecting", () => app.receive({ type: "connect", phase: "disconnecting" })],
   ];
+  if (s.streams.length) list.push(["Quick Streaming", () => app.focusOn(`stream-${s.streams[0].id}`)]);
   if (s.bookmarks.length) list.push(["Bookmark menu", () => (app.push({ id: "bookmarks" }), app.push({ id: "bookmarkMenu", bookmarkId: s.bookmarks[0].id }))]);
   if (s.presets.find((p) => p.slot === 1)?.steps.length) list.push(["Step menu", () => (app.push({ id: "preset", slot: 1 }), app.push({ id: "stepMenu", slot: 1, index: 0 }))]);
   return list;

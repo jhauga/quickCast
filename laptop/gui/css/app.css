@@ -116,13 +116,22 @@ body {
   display: none;
 }
 
-/* The padding gives the highlighted item room to lift without being cut off. */
+/* The padding gives the highlighted item room to lift without being cut off. Home can be
+   taller than the screen: scrolling to the highlighted row keeps the same room. */
 .screen {
   min-height: 0;
   overflow: hidden;
   padding: 1rem;
   margin: -1rem;
+  scroll-padding: 1rem;
   transition: opacity 200ms var(--ease);
+}
+
+/* More of Home below: the bottom of the screen fades out, so a row cut off there reads as
+   more to come. The height matches FADE_REM in app.js. */
+.screen.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to bottom, black calc(100% - 2.5rem), transparent);
 }
 
 .screen.dimmed {
@@ -138,7 +147,15 @@ body {
 }
 
 .tile-row {
+  flex: 0 0 auto;
   min-width: 0;
+}
+
+/* Room below the last row, so the screen can always scroll to begin at a whole row. */
+.tiles::after {
+  content: "";
+  flex: 0 0 auto;
+  height: 100%;
 }
 
 .row-label {
@@ -148,6 +165,13 @@ body {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* The space below leaves room for the highlight ring of the tiles under it. */
+.row-note {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
 }
 
 /* Padding leaves room for the highlight ring and lift, so neither is clipped. */
@@ -197,6 +221,45 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Quick Streaming: the window's picture, then its service and page title. Without a
+   picture, the same space holds the service's first letter, so the tiles line up. */
+.tile-stream {
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto;
+  align-content: start;
+  row-gap: var(--space-1);
+  padding: var(--space-2);
+}
+
+.tile-picture {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-small);
+  object-fit: cover;
+  background: var(--color-page);
+}
+
+.tile-picture-empty {
+  display: grid;
+  place-items: center;
+}
+
+.tile-stream .badge {
+  grid-row: auto;
+  width: 3.4rem;
+  height: 3.4rem;
+  font-size: 1.6rem;
+}
+
+.tile-stream .tile-label {
+  -webkit-line-clamp: 1;
+}
+
+.tile-stream .tile-sub {
+  grid-column: 1;
 }
 
 .badge {
@@ -381,7 +444,9 @@ body {
   box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
 }
 
+/* It never shrinks, so a long list below cannot squeeze it away. */
 .dialog-title {
+  flex: 0 0 auto;
   margin: 0;
   font-size: 1.4rem;
   overflow: hidden;
@@ -531,6 +596,172 @@ body {
 
 .remote-button:focus-visible {
   outline: 0.15rem solid var(--color-ring);
+}
+
+/* Buttons screen: the places at the top, then the remote beside what the highlighted
+   button does there. */
+.mapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+  min-height: 0;
+}
+
+.map-places {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.map-place {
+  padding: var(--space-2) var(--space-4);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* The place shown: filled light, so it differs from the highlight's blue and ring. */
+.map-place.selected {
+  background: var(--color-text);
+  color: var(--color-page);
+}
+
+.app .map-place.selected.focused {
+  color: var(--color-text);
+}
+
+.map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-5);
+  flex: 1;
+  min-height: 0;
+}
+
+/* The remote, drawn as the device: five columns, each button in its place. */
+.map-remote {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4) var(--space-3);
+  border-radius: 2rem;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 2px var(--color-border);
+}
+
+.map-gap {
+  min-width: 0;
+}
+
+.map-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: var(--space-1);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface-raised);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  transition: background-color 150ms var(--ease);
+}
+
+/* A button changed in this place: a dot, and the card says so in words. */
+.map-button.changed::after {
+  content: "";
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* The button whose panel is open. */
+.map-button.picked {
+  box-shadow: inset 0 0 0 0.18rem var(--color-ring);
+}
+
+.map-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+}
+
+.map-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+}
+
+.map-card-title {
+  margin: 0 0 var(--space-2);
+  font-size: 1.4rem;
+}
+
+.map-card-slot {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.map-card-key {
+  color: var(--color-text-muted);
+}
+
+.map-card-note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.map-card-hint {
+  margin: auto 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+/* The panel for one button, at the right, with the remote still showing beside it. */
+.overlay.overlay-panel {
+  place-items: stretch end;
+  background: transparent;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(34rem, 44vw);
+  min-height: 0;
+  max-height: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius-medium);
+  background: var(--color-page-end);
+  border: 2px solid var(--color-border);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.5);
+}
+
+.panel .list {
+  scroll-padding: 0.6rem;
+}
+
+.screen.beside-panel {
+  opacity: 0.6;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -27,16 +27,17 @@ npm run check
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Runs every `tests/*.test.mjs` file. With AutoHotkey v2 installed, this also runs `tests/ahk/run.ahk`, the host self-test and the screen test, which show a small window for a few seconds. Their log, WebView2 profile and pictures go to `.tmp/host-test/`. Set `QUICKCAST_SELF_TEST=0` to skip the window |
+| `npm test` | Runs every `tests/*.test.mjs` file. With AutoHotkey v2 installed, this also runs `tests/ahk/run.ahk`, the host self-test and the screen test, which show a small window for a few seconds. Their log, WebView2 profile and pictures go to `.tmp/host-test/`. Set `QUICKCAST_SELF_TEST=offscreen` to run the self-test with its window past the edge of every monitor and skip only the screen test, so nothing shows. Set `QUICKCAST_SELF_TEST=0` to skip the window |
 | `npm run check` | Runs the config, `keymap.h`, hardware, case, cheat sheet, website copies, links, text and screen checks in order |
 | `npm run check:config` | Checks `keymap.json`, `programs.json`, the examples, and any personal files in `config/` |
-| `npm run check:keymap-header` | Fails if `esp32/include/keymap.h` does not match `keymap.json` |
+| `npm run check:keymap-header` | Fails if `esp32/include/keymap.h` does not match `keymap.json` and `hardware/esp32-devkit-v1.json` |
 | `npm run check:text` | Fails on an em dash, an en dash, or a path inside a personal Windows user folder, in any file Git would track |
 | `npm run check:screen` | Runs the screen's self-test in a headless Chrome or Edge: all 15 buttons and OK on every item, on every screen. Skipped if neither browser is found |
 | `npm run screenshots` | Saves screenshots of five screens at 1920x1080 and 3840x2160 to `.tmp/screenshots/` |
-| `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json`. It also checks the Wokwi pretend parts (the screen, the battery slider and the laptop light), whose wires are hidden in the picture: every wire to one is hidden and no button or GND wire is, every wire names a part in the picture, none is on a button's GPIO, their pins match the sketch, and the light reaches GND |
+| `node tools/gui-check.mjs --guide-pictures` | Makes the pictures of the screen that the guides show, from the demo data: `GUIDE_PICTURES` in `tools/gui-check.mjs` |
+| `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json`. It also checks the Wokwi pretend parts (the screen, the battery slider and the laptop light), whose wires are hidden in the picture: every wire to one is hidden and no button or GND wire is, every wire names a part in the picture, none is on a button's GPIO, their pins match the sketch, and the light reaches GND. Then the ESP32 dev board: its pin for each button, and its breadboard layout, as for the Feather's |
 | `npm run check:case` | Checks that everything fits in the printable case, that its STL files match the design and are closed, and that the print files were sliced from these STL files and not changed since |
-| `npm run generate:wiring` | Rewrites the pin table and drawing in `hardware/wiring.md` |
+| `npm run generate:wiring` | Rewrites the pin table and drawing in `hardware/wiring.md`, and the tables and pictures of both breadboard guides |
 | `npm run case` | Rebuilds the case's three STL files and preview images |
 | `npm run check:keymap` | Checks one key map file, `config/keymap.json` unless another path is given |
 | `npm run generate:keymap` | Rewrites `esp32/include/keymap.h` |
@@ -50,7 +51,7 @@ npm run check
 | `npm run emulator` | Builds the remote emulator into `.tmp/emulator/` and opens the on-screen remote. `npm run emulator:build` only builds it. Needs `g++` or `clang++`, found as for `npm run test:host`. Warnings are errors, and PlatformIO's MinGW `g++` 5.1 misses some that gcc 15.2 on the Windows CI runner reports, so set `CXX` to a current `g++` to build as CI does |
 | `npm run receiver` | Builds `quickcast-receiver` beside the emulator and runs it in this window, for the laptop in a two-computer run. Arguments after `--` go to the receiver, for example `npm run receiver -- --no-keys --bind 127.0.0.1`. With no compiler, it runs the copy already built and says so |
 
-The CI workflow in `.github/workflows/checks.yml` also runs `tests/host/` with `g++`, builds both firmware environments with PlatformIO 6.2.0, builds this website with Jekyll, and runs `npm test` on Windows with AutoHotkey 2.0.35, downloaded and checked against its SHA-256. The download comes from AutoHotkey's GitHub release, because `autohotkey.com` answers CI runners with a browser check page instead of the file.
+The CI workflow in `.github/workflows/checks.yml` also runs `tests/host/` with `g++`, builds the three firmware environments with PlatformIO 6.2.0, builds this website with Jekyll, and runs `npm test` on Windows with AutoHotkey 2.0.35, downloaded and checked against its SHA-256. The download comes from AutoHotkey's GitHub release, because `autohotkey.com` answers CI runners with a browser check page instead of the file.
 
 The first CI run, on 2026-12-27, built both firmware environments (the remote at 18.9% of RAM and 47.1% of flash, as on a laptop), passed `tests/host/` with `g++`, built the website, and passed `npm test` on Node.js 22 and 24, with the emulated board built and tested on Linux. The case's STL files matched the design byte for byte on Linux. `npm run check` failed on one link to a file Git ignores, and the Windows job stopped at the AutoHotkey download. Both are fixed.
 
@@ -64,7 +65,7 @@ The second CI run, the same day, passed every job but the Windows one. That job 
 | --- | --- |
 | `id` | Short name used by `programs.json` and the laptop program |
 | `name` | Name shown on screen |
-| `key` | Key the remote sends: `F13` to `F24`, `Media_Play_Pause`, `Volume_Up`, `Volume_Down` or `Volume_Mute`. These are also AutoHotkey key names |
+| `key` | Key the remote sends: `F13` to `F24`, `Media_Play_Pause`, `Volume_Up`, `Volume_Down`, `Volume_Mute`, `Pause` or `Browser_Stop`. These are also AutoHotkey key names |
 | `pin` | ESP32-S3 GPIO number |
 | `label` | The pin's label on the Adafruit ESP32-S3 Feather |
 | `wake` | Whether pressing it wakes the sleeping remote |
@@ -77,12 +78,28 @@ The validator rejects:
 - a button id, key, GPIO or pin label used twice
 - a GPIO listed in `board.reservedPins`, such as GPIO 13 for the red LED
 - `wake: true` on a GPIO above 21, because only RTC GPIO 0 to 21 can wake the ESP32-S3
-- anything other than exactly one button whose press action is `home`, or that button without the hold action `tv.disconnect`
+- anything other than exactly one button whose press action is `home`, or that button without the hold action `session.end`
 - unknown keys, actions or fields, which also rules out a TV list, brand or model
 
 ### keymap.h
 
-`tools/generate-keymap-h.mjs` writes `esp32/include/keymap.h`: each button's GPIO, its HID usage page and usage ID, and whether it wakes the remote, plus `kWakePinMask` for `esp_sleep_enable_ext1_wakeup()`. The values come from the USB HID Usage Tables: keyboard page `0x07` with `F13` to `F24` at `0x68` to `0x73`, and consumer page `0x0C` with Play/Pause `0xCD`, Volume Increment `0xE9`, Volume Decrement `0xEA` and Mute `0xE2`.
+`tools/generate-keymap-h.mjs` writes `esp32/include/keymap.h`: each button's GPIO, its HID usage page and usage ID, and whether it wakes the remote, plus `kWakePinMask` for `esp_sleep_enable_ext1_wakeup()`. The values come from the USB HID Usage Tables: keyboard page `0x07` with `F13` to `F24` at `0x68` to `0x73` and Pause at `0x48`, and consumer page `0x0C` with Play/Pause `0xCD`, Volume Increment `0xE9`, Volume Decrement `0xEA`, Mute `0xE2` and AC Stop `0x226`.
+
+### The Minimize and Close keys
+
+**Minimize** sends `Pause` and **Close** sends `Browser_Stop`. Each had to meet five tests:
+
+| Test | `Pause` | `Browser_Stop` |
+| --- | --- | --- |
+| The board's library sends it, and the on-screen remote's link carries it | `KEY_PAUSE`, 0x48, in the keyboard report, which covers usages to 0xE7 | `MEDIA_BROWSER_STOP`, 0x226, in the consumer report, which covers usages to 0x3FF. The link writes it as `0x0226` |
+| No modifier | None | None |
+| Windows turns it into a key AutoHotkey hooks by name | Keyboard Pause, scan code `E1 1D 45`, `VK_PAUSE` 0x13 | AC Stop, scan code `E0 68`, `VK_BROWSER_STOP` 0xA9 |
+| The laptop's own keyboard has it, or it is harmless | Many laptops have no Pause key, or only behind `Fn`. Pressed there while quickCast runs, it minimizes the window in front | Laptop keyboards rarely have it |
+| It does little without quickCast | It pauses the output of a Command Prompt window, and most programs ignore it | It stops a web page from loading |
+
+The scan codes and the list of HID usages Windows translates are from Microsoft's table in [About Keyboard Input](https://learn.microsoft.com/en-us/windows/win32/inputdev/about-keyboard-input#scan-codes), and the key codes from [Virtual-Key Codes](https://learn.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes), both read 2026-12-29. The HID usages made for this, AC Minimize `0x206` and AC Close `0x203`, are not in Microsoft's table, so Windows passes them to no program. The volume keys were not kept because the hook cannot tell the remote from the laptop's own keyboard: the laptop's volume keys would have become Minimize and Close.
+
+Pause has a make code and no break code, so Windows sends its key down and key up together and never repeats it. Browser_Stop, like every consumer key, is held as one key at a time and not repeated. Both buttons act on the press and have no hold.
 
 Actions are not in the header. Changing what a button does means editing `keymap.json` or `programs.json` on the laptop, and the remote is never reprogrammed. Changing a button's key or pin does change the header, and then the remote must be reprogrammed.
 
@@ -92,13 +109,15 @@ Actions are not in the header. Changing what a button does means editing `keymap
 | --- | --- | --- | --- |
 | `config/keymap.json` | Yes | `schemas/keymap.schema.json` | Hand |
 | `config/programs.json` | Yes | `schemas/programs.schema.json` | Hand |
+| `config/services.json` | Yes | `schemas/services.schema.json` | Hand, from each service's own help page |
 | `config/settings.json` | No | `schemas/settings.schema.json` | Settings screen, and the note of the last TV |
 | `config/apps.json` | No | `schemas/apps.schema.json` | Hand |
 | `config/bookmarks.json` | No | `schemas/bookmarks.schema.json` | Bookmark button, Bookmarks screen |
 | `config/presets.json` | No | `schemas/presets.schema.json` | Presets screen, or by hand |
+| `config/buttons.json` | No | `schemas/buttons.schema.json` | Buttons screen. What you changed, for each place |
 | `config/bookmarklet.txt` | No | None: one line starting with `javascript:` | Hand. The bookmarklet a `runBookmarklet` step runs, not copied from `examples/` |
 
-The four personal files start as copies of `config/examples/`. `schemas/actions.schema.json` holds the action names that the key map and `programs.json` share.
+The five personal files start as copies of `config/examples/`. `schemas/actions.schema.json` holds the action names that the key map and `programs.json` share.
 
 ### Actions
 
@@ -108,19 +127,93 @@ The four personal files start as copies of `config/examples/`. `schemas/actions.
 | `select`, `back` | Select the highlighted item, go back a screen |
 | `home` | Open quickCast and connect the TV |
 | `tv.connect`, `tv.disconnect` | Connect or disconnect the TV |
+| `session.end` | Home's hold: pause a video that is playing, close the web browser, then disconnect the TV |
+| `window.minimize`, `window.close` | Minimize or close the window in front, then show Home. See **Minimize and Close** |
+| `window.restore` | Bring back the streaming window minimized last, as OK on its Quick Streaming tile does. On no button by default |
 | `mouse.toggle` | Turn mouse mode on or off |
 | `bookmark.save` | Save the current browser page |
 | `preset.1`, `preset.2`, `preset.3` | Run a preset |
 | `media.playPause`, `media.volumeUp`, `media.volumeDown` | Media keys |
 | `browser.back`, `browser.nextTab` | Browser back, `Ctrl+Tab` |
 | `video.exitFullScreenThenBack` | Leave full screen, then go back |
+| `video.playPause`, `video.jumpBack`, `video.jumpForward`, `video.volumeUp`, `video.volumeDown` | The player's own keys, from `services.json` |
+| `video.fullScreen`, `video.exitFullScreen` | The player's full screen key, or `F11`. Leaving presses `F11` too if the window is still full screen |
+| `video.nextEpisode`, `video.previousEpisode` | What the browser offers through Windows, then the service's key, then for the previous episode the video seen before in the same window. Otherwise a note, and nothing is pressed |
+| `video.serviceHome` | Leave full screen, then open the service's home page in the same tab |
 | `none` | Do nothing |
 
-`programs.json` can also give a button a key press: `{ "send": "Tab", "modifiers": ["shift"] }`. Allowed keys are letters, digits, arrows, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Home`, `End`, `PgUp`, `PgDn`, `F1` to `F12` and the media keys. The Windows key is never allowed.
+`programs.json` can also give a button a key press, `{ "send": "Tab", "modifiers": ["shift"] }`, or a press and a hold, `{ "press": "video.jumpBack", "hold": "video.previousEpisode", "holdMs": 2000 }`, where each of `press` and `hold` is an action or a key press. Allowed keys are letters, digits, arrows, `Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Home`, `End`, `PgUp`, `PgDn`, `F1` to `F12` and the media keys. The Windows key is never allowed.
 
 ### Programs
 
-Blocks in `programs.json` are checked in order and the first match wins, so the Netflix block comes before the plain browser block. A block's `match` can test whether the default browser is active, the active program's file name, the start of the current page address, and part of the window title. Buttons a block does not list use the action in `keymap.json`. The Home button cannot be listed, so it always returns to quickCast and a hold always disconnects.
+Blocks in `programs.json` are checked in order and the first match wins, so the `streamingVideo` block comes before the plain browser block. A block's `match` can test whether the default browser is active, the active program's file name, the start of the current page address, part of the window title, and `video`: the address starts with a video address from `services.json`, or the browser's window is full screen (`Video.IsFullScreen`). The address is read once per button press, only when a block needs it, and full screen is tested only when the address is not a video address. Buttons a block does not list use the action in `keymap.json`. The Home button cannot be listed, so it always returns to quickCast and a hold always ends the session.
+
+### Holds
+
+Where the laptop is, and so what a button does, is read once, when the button goes down (`Actions.Plan`), and every event of that press uses it. The place is mouse mode for the arrows, **OK** and **Back** while mouse mode is on, then quickCast's own screen, then the first matching block in `programs.json`, and otherwise anywhere else.
+
+Each of a button's press and hold then comes from the first of these that gives it (`Actions.Entry`): your change for that place on the Buttons screen, the block in `programs.json`, your change for everywhere, then `keymap.json`. A specific place comes before everywhere, and your change before what quickCast came with. On quickCast's own screen the arrows, **OK** and **Back** always use `keymap.json`, so they always move through the screen. Home's press always opens quickCast. A hold of `none` is no hold, so the button acts at once again.
+
+A button with a hold in that place acts as Home does: `Keys` sends `press` when it is let go, or `hold` once its hold time has passed, never both, and no `repeat`. A button without one sends `down` at once, `repeat` while held, and `up`. Mouse mode always gets `down` and `up`, hold or not. Reading the place can take longer than a tap, as the page's address is read from the browser, and the release then arrives while `Keys.Down` is still inside `Actions.Plan`. So the button counts as down before the reading starts, and a release during it is kept: when the reading ends, a button with a hold sends `press`, and one without sends `down` then `up`. In the `streamingVideo` block, **Left** and **Right** have a hold: a short press jumps when let go, and a 2 second hold changes the episode without jumping. Everywhere else the arrows act at once and repeat.
+
+Home's hold time is `settings.homeHoldMs`. Any other hold uses its own `holdMs`, 2000 ms when none is given, from 800 to 5000 ms. The receiver lets go of every key after 600 ms with no line from the on-screen remote, so no hold may be shorter than 800 ms: a stalled network must never turn a press into a hold.
+
+### Minimize and Close
+
+`window.minimize` and `window.close` (`FrontWindow`) act on the window in front, with `WM_SYSCOMMAND` and `SC_MINIMIZE` or `SC_CLOSE`, as the window's own buttons do. Before minimizing the default browser, quickCast sends a `pause` request through the playback helper, which pauses only a session that is playing. Then `Screen.Show` and `Screen.Go("home")` bring Home forward. Unlike the **Home** button, this starts no TV connection. **Close** waits up to 2 seconds for the window to go, and if it is still there, for example because it asks whether to save, it stays in front with a note, so the question can be answered. The desktop and the taskbar (`Progman`, `WorkerW`, `Shell_TrayWnd`, `Shell_SecondaryTrayWnd`) are never minimized or closed: closing the desktop window asks to shut Windows down. On quickCast's own screen both only show a note. Neither repeats while held.
+
+The volume actions, `media.volumeUp` and `media.volumeDown`, stay in the list of actions. No button has them by default.
+
+### The Buttons screen
+
+**Settings**, **Buttons** opens a screen in the spirit of mouse software that maps a mouse's buttons. A row at the top chooses the place: **Everywhere**, **Streaming video** (the `streamingVideo` block) or **Web browser** (the `browser` block). Under it the remote is drawn with its buttons in the case's layout (`LAYOUT` in `laptop/gui/js/remote.js`, which a test keeps equal to `GRID` in `hardware/case/remote-case.mjs`), and a card beside it says what the highlighted button's press and hold do there. OK on a button opens a panel at the right, with the press and the hold, and **Restore this button**. Choosing the press or the hold lists every action, **Likely here** first, then in named groups. **Restore every button**, under the card, puts back every place after a confirmation. Home's press cannot be chosen. Every item also takes a click, as OK does, in every screen: the screen in front takes clicks, and the one dimmed behind it does not.
+
+Moving up and down goes to the nearest button by its place on the remote (`x` on the items, `move` in `laptop/gui/js/nav.js`), not to the same place in the row.
+
+`laptop/gui/js/actions.js` names every action in plain words, in the screen's groups, with the likely ones for each place. The cheat sheet uses the same names, and a test checks that it names every action in `actions.schema.json` once.
+
+`ButtonMap` (`laptop/lib/ButtonMap.ahk`) keeps your changes in `config/buttons.json` and works out, for the state message, what each button does in each place (`buttonPlaces`): `press` and `hold` as action names, or `keys:` and the keys for a key press such as `keys:Shift + Tab`, and `changed`, the slots you changed there. The screen sends `saveButton` (`place`, `button`, `slot`, `action`), `restoreButton` and `restoreButtons`. `Bridge.ahk` checks the place, the slot and that the action is on the list, and `ButtonMap.Save` refuses Home's press. A `buttons.json` that fails its check is kept as it is, quickCast says so, and the buttons do what they came with.
+
+### Quick Streaming
+
+`laptop/lib/Streams.ahk` keeps the list of the default browser's windows that show a streaming service, minimized or not: the window, the service's name, the page's title and address, and a picture when one was taken. `BrowserPage.Track`, every 2 seconds, adds or updates the window in front, and takes a window off once its page is on another site. A page whose address cannot be read changes nothing. `Streams.Sweep`, in the same timer, drops windows that are gone and notes which are minimized. **Minimize** adds the window it minimizes.
+
+**Minimize** on a streaming page takes the picture after the pause and before the window goes down: `Os.WindowPicture` (`WindowsOs.WindowPicture`) draws the window into memory with `PrintWindow` and `PW_RENDERFULLCONTENT`, makes it 320 by 180 with `StretchBlt` in `HALFTONE` mode, and encodes it as a JPEG with GDI+ into a stream in memory, then to base64. A picture is blank when 95% of its samples are dark, or 98% are within a few steps of one color, which is how a protected video can come out. A blank picture is not kept, and the tile shows the service's first letter, name and page title. Tried on 2026-12-29 on a separate, invisible desktop with windows made for the test: a 320 by 180 JPEG of about 5 KB in under 50 ms, and an all-black window found blank. Not tried yet: a browser window, and a protected video.
+
+Pictures stay in memory. They are never written to a file, inside the project or anywhere else, and never to the log. The state message carries only whether a window has a picture. Each picture goes to the screen once, in a `streamPicture` message of its own, and again when the screen sends `ready`. The screen keeps it while the window is on the list, and shows only a `data:image/jpeg;base64,` address under 200,000 characters (`isTilePicture`), or the demo's drawn `data:image/svg+xml,` picture.
+
+| Message | From | Meaning |
+| --- | --- | --- |
+| `streams` in `state` | Host | The list, newest first: `id` (`w` and the window's number), `service`, `title`, `minimized`, `picture` |
+| `streamPicture` | Host | `id` and `picture`, a `data:` address |
+| `go` with `focus` | Host | Home with the tile `stream-<id>` highlighted, after **Minimize** |
+| `windowButton` | Host | **Minimize** or **Close** pressed while quickCast's screen is in front. On a Quick Streaming tile, Close sends `closeStream`. Anything else shows a note |
+| `openStream` | Screen | OK on a tile: `Streams.Open` restores the window, waits for it to be in front, and makes it full screen with the service's `fullScreen` key on a video page, or `F11` |
+| `closeStream` | Screen | Close on a tile: the window gets `SC_CLOSE` and leaves the list |
+
+The row is the last one on Home, and is drawn only while the list has entries. Home is then taller than the screen. `App.showRow` scrolls by whole rows, so no heading is cut at the top, and keeps the highlighted row clear of a fade at the bottom that shows while more rows are below (`more-below`). It runs again on a resize, when fonts are ready, and when a tile's picture loads. Room after the last row (`.tiles::after`) lets the screen always begin at a whole row.
+
+### Ending the session
+
+`session.end` (`Session.End`) runs in this order, so no sound moves to the laptop's own speakers: a `pause` request through the playback helper, which pauses only a session that is playing; then the web browser closes; then `Tv.Disconnect`. It closes the browser when no TV is connected too. Every visible, titled window of the default browser gets `WM_SYSCOMMAND` with `SC_CLOSE`, as its own Close button sends (`Os.CloseWindow`), and quickCast waits up to 5 seconds (`Session.CLOSE_WAIT_MS`). Only the windows still open then are forced: `Os.EndProgramOf` ends the program they belong to. A browser ended this way offers to restore its pages the next time it opens, on the TV, which is why it is asked first. One log line says how many windows were asked and how many forced, and one note says what happened, such as `Closed the web browser. Disconnected from the TV`.
+
+It closes every window of the default browser, not only the one with the video. The Disconnect tile and the `disconnectTv` step still only disconnect. `tests/ahk/run.ahk` checks the order, the forced close and the note with stand-ins for `Os`, so no window on the test computer is closed.
+
+### Streaming services
+
+`config/services.json` lists each streaming service quickCast knows: its `id` and `name`, the `hosts` that belong to it, its `home` page, the `video` address beginnings that mean a video is on the page, and `keys`, the key its own help page gives for each video action. The actions are the same for every service: `playPause`, `jumpBack`, `jumpForward`, `volumeUp`, `volumeDown`, `fullScreen`, `exitFullScreen`, `nextEpisode` and `previousEpisode`. A service lists only what its help page documents.
+
+Every key has `source`, the address of the help page, and `read`, the day it was read, and may have a `note` with a condition the page gives, such as `only in a playlist`. The schema, `Validate.Services` and `validateServices` in `tools/lib/config.mjs` all refuse a key without them, so no key goes in without its page. `npm run check:config` also refuses a site that belongs to two services, and a home page or video address on a site the service does not list. `videoSource` is a page of the service that shows its video address. Netflix's entry has none: its `/watch/` beginning is the address Netflix shows in the address bar while an episode plays.
+
+`general` holds the keys for a site with no entry, and for an action a service lists no key for. They are `Space`, the arrows and `Escape`, which many web video players use. They are not confirmed for any service, and the cheat sheet says so. With no key, full screen presses `F11`. No key is ever guessed.
+
+The episode actions (`Video.Episode`) try, in order: `next` or `previous` through the playback helper, when the browser's session offers it; the key the service documents; and for the previous episode, the video quickCast saw before this one in the same window (`Episodes`, kept in memory from every address `BrowserPage.Read` reads, like a browser's history: coming back to an address drops what came after it). When none applies, a note says `quickCast has no way to change the episode on` and the service's name, and nothing is pressed. Netflix's help page gives no episode key, so on Netflix the episode actions work only if Chrome offers next and previous through Windows, or, for the previous one, if quickCast saw the earlier episode in that window.
+
+A video action is resolved when its button is pressed (`Video.Act`, `Services.Key`): the address of the page in front gives the service by its host, then the service's key, then the general key. The jumps and the player's volume repeat while the button is held, as the arrows do. `docs/key-map-cheat-sheet.md` shows the whole table, generated from the file. The tests in `tests/ahk/run.ahk` press nothing: they replace `Video.Press`, `Video.Tell` and `Video.OpenInTab`. Whether each key works when quickCast presses it on a real page is still to be seen on the laptop.
+
+**Up** and **Down** in the `streamingVideo` block are `video.fullScreen` and `video.exitFullScreen`. `Video.EnterFullScreen` does nothing when the window is already full screen, and leaving does nothing when it is not, so a service whose key toggles full screen, as Netflix's `F` does, never goes the wrong way. The player's volume, `video.volumeUp` and `video.volumeDown`, is on the **Buttons** screen's likely list for a video.
+
+**Back** in the `streamingVideo` block is `video.serviceHome`. It leaves full screen if the window is full screen, then puts the home page into the address bar of the same window (`BrowserPage.TypeAddress`, the code `runBookmarklet` uses) and presses Enter there. The home page is, in order: the service's `home`, the first web app in `apps.json` on the same host, then the site's root. If the address cannot be read, **Back** goes back a page instead. A tab that Preset 1 opened has no page to go back to, which is why **Back** does not use the browser's back in a video. On a page with no video, **Back** is still `browser.back`.
 
 ### Presets
 
@@ -138,6 +231,7 @@ A preset has a slot from 1 to 3 and up to 20 steps. These are the only steps:
 | `checkSubtitles`, `connectTv`, `disconnectTv` | none |
 | `runBookmarklet` | optional `filterBadge`, `true` or `false`. Runs `config/bookmarklet.txt` on the page in the default browser |
 | `savePlayBookmark` | none. Makes the page in front the bookmark `playBookmark` |
+| `pauseWhenPlaying` | optional `key`. Waits up to its time limit, 20 seconds by default, for Windows to report the browser's video playing, and asks for a pause at once. See **The playback helper** |
 | `showMessage` | `text`, optional `seconds` |
 
 Every step except `showMessage` takes an optional `timeoutSeconds` from 1 to 120.
@@ -163,18 +257,22 @@ With `"filterBadge": true` the bookmarklet is taken to be a filter that shows a 
 | Start and messages | `lib/App.ahk` | Starts the parts below, answers the screen, builds the state it shows |
 | Screen host | `lib/Screen.ahk` | A borderless window showing `laptop/gui/` in WebView2 |
 | Message check | `lib/Bridge.ahk` | Checks every message from the screen against `laptop/bridge-messages.json` |
-| Keys | `lib/Keys.ahk` | Turns the remote's keys into down, repeat, up, press and hold |
+| Keys | `lib/Keys.ahk` | Turns the remote's keys into down, repeat, up, press and hold, with the hold time of the place the button was pressed in |
 | Actions | `lib/Actions.ahk` | Picks the action for where you are, and does it |
 | TV | `lib/Tv.ahk` | The startup flow, the note of the last TV, and disconnecting |
-| Operating system | `os/Os.ahk`, `os/Windows.ahk` | Connect, disconnect, display state, the TV's name, the TVs this laptop has cast to, default browser and setup-check readings |
+| Operating system | `os/Os.ahk`, `os/Windows.ahk`, `os/windows-playback.ps1` | Connect, disconnect, display state, the TV's name, the TVs this laptop has cast to, default browser, the browser's media session, closing, minimizing, restoring and picturing a window, and setup-check readings |
 | Opening | `lib/Opener.ahk`, `lib/to-explorer-run.mjs`, `lib/to-explorer-lib.mjs` | Every page and program opens through `to-explorer` |
-| Browser page | `lib/Browser.ahk` | Reads the address and title, and saves bookmarks |
+| Browser page | `lib/Browser.ahk` | Reads the address and title, types into the address bar, and saves bookmarks |
+| Streaming services | `lib/Services.ahk` | The service of a page, the key for a video action, and a site's home page |
+| Quick Streaming | `lib/Streams.ahk` | The list of streaming windows, their pictures, and bringing one back |
+| Ending the session | `lib/Session.ahk` | Home's hold: pause, close the browser, disconnect |
+| Playback | `lib/Playback.ahk` | Reads the playback helper's answers, and keeps the videos seen in each browser window |
 | Presets | `lib/Presets.ahk` | Runs the allowed steps with time limits |
 | Mouse mode | `lib/Mouse.ahk`, `lib/Overlay.ahk` | Moves the pointer, and shows the mouse mode note on top of every window |
 | Setup check | `lib/Setup.ahk` | Readings, fixes after confirmation, and undo |
 | Files | `lib/Json.ahk`, `lib/Store.ahk`, `lib/Config.ahk`, `lib/Validate.ahk` | Strict JSON, safe saving, loading and checking `config/` |
 
-Options for `quickCast.ahk`: `--test-mode` turns test mode on for one run, `--windowed` shows a 960x540 window, `--dev` allows the WebView2 developer tools, `--self-test` runs the screen's self-test inside the real host, prints the result and exits, and `--screen-test` checks that the window shows the screen, prints the result and exits. A test run leaves a quickCast that is already running alone, and does not take the remote's keys from it. A normal start closes an older copy, as `#SingleInstance Force` would.
+Options for `quickCast.ahk`: `--test-mode` turns test mode on for one run, `--windowed` shows a 960x540 window, `--dev` allows the WebView2 developer tools, `--self-test` runs the screen's self-test inside the real host, prints the result and exits, and `--screen-test` checks that the window shows the screen, prints the result and exits. `--off-screen`, with `--self-test`, opens the test window past the right edge of every monitor: WebView2 runs the page as in a window that shows, and nothing shows. The self-test is the only test that runs `App.Start`, so it is the one that finds a fault in starting. An error while starting shows a message and closes quickCast, since the start would otherwise end at the error and leave a copy running with no buttons and no screen. A test run leaves a quickCast that is already running alone, and does not take the remote's keys from it. A normal start closes an older copy, as `#SingleInstance Force` would.
 
 WebView2 draws nothing while its controller is not visible, and `Screen.Create` makes the controller while the window is hidden, so `Screen.Show` and `Screen.Hide` set `IsVisible`. `--screen-test` opens the window on Home, copies it from the screen with `tools/screen-picture.ps1` (`Graphics.CopyFromScreen`), hides it, opens it again and copies it again. It fails if a picture is one flat color, which is what the window showed before `IsVisible` was set.
 
@@ -184,21 +282,41 @@ WebView2 draws nothing while its controller is not visible, and `Screen.Create` 
 
 The log is `%LOCALAPPDATA%\quickCast\quickcast.log`. The generated `to-explorer` config and the WebView2 profile are in the same folder.
 
+### The playback helper
+
+`os/windows-playback.ps1` asks Windows about the default browser's media session, through `Windows.Media.Control` (`GlobalSystemMediaTransportControlsSessionManager`). quickCast runs it through `Os.Playback` and `RunCapture`, as the setup check runs `windows-radios.ps1`, and `Playback.Ask` reads its answer.
+
+| Request | What it does |
+| --- | --- |
+| `report` | Prints the session's state, `playing`, `paused` and so on, and whether it offers pause, next and previous |
+| `pause` | Asks for a pause, only if the session is playing and offers pause |
+| `waitPause` | Looks at the session every 50 ms, up to `-WaitSeconds`, and asks for a pause the moment it is playing |
+| `next`, `previous` | Asks for it, only if the session offers it |
+
+It never asks for play and never toggles. A session belongs to the browser when its app id is the browser's file name, with or without `.exe` and ignoring case, or a path ending in it: `chrome.exe` matches `Chrome`, and `msedge.exe` matches `MSEdge`. A browser whose app id is something else, such as Firefox's, gets `session none`, and callers then do nothing, or use the fallback they were given. The helper prints one `session` line, one `other` line per session of another program, and a `result` line with the time since it started, with no titles or addresses. `Playback.Ask` writes it to the log as one line starting `playback` and the request.
+
+`pauseWhenPlaying` presses its `key` once at the end of its time limit, and only when that keeps the video still: when the helper saw no session for the browser, gave no answer, or saw the video playing and could not pause it. A session seen but never playing is left alone, because `Space` would start it. If the helper ended early without an answer, the key still waits for the time limit. The step never fails.
+
+Run on the development computer on 2026-12-29 with nothing playing, `report` answered `session none` in about 0.1 seconds, and PowerShell adds about 0.3 seconds. Whether Chrome reports a streaming video's session, accepts a pause, and offers next and previous on each service is not known yet: the log lines from the laptop will show it. The tests in `tests/ahk/run.ahk` replace `Playback.Query`, so no request reaches a browser.
+
 ### Safety rules in the code
 
 - The screen loads only from `https://quickcast.local/`, which WebView2 maps to `laptop/gui/`. Any other navigation and any new window are blocked, and a content security policy allows only the page's own files.
 - The screen sends named messages only. The host ignores any message type, field or value not listed in `laptop/bridge-messages.json`.
 - Pages open only if they start with `http://` or `https://`. Programs open only if they are on the app list, and are resolved to a full path first, because `to-explorer` will not launch a bare name such as `notepad.exe`.
 - `to-explorer` always runs with `--json` and `--no-exec`, never through a shell, with `allowExec` off in its config. `TO_EXPLORER_BROWSER`, `TO_EXPLORER_EDITOR` and `TO_EXPLORER_CONFIG` are cleared first, because they would override the config.
+- A picture of a window is kept only in memory, for its Quick Streaming tile. It is never written to a file or to the log.
+- The playback helper never asks a media session to play: only to pause, or to go to the next or the previous item when the session offers it.
+- quickCast types into the browser's address bar in three places only: `runBookmarklet`, **Back** in a video, which types an `http` or `https` home page from `services.json`, `apps.json` or the page's own site, and the previous episode, which types a video address quickCast read from that window.
 - The only script quickCast puts into a page is `config/bookmarklet.txt`, run by the `runBookmarklet` step through the default browser's address bar, on an `http` or `https` page that is already open. No message from the screen can change its text.
-- quickCast closes a browser tab in one place only, `BrowserPage.CloseSameSite`: the tab in front of the default browser, and only when it shows a page on the same host as the page about to open.
+- quickCast closes a browser tab in one place only, `BrowserPage.CloseSameSite`: the tab in front of the default browser, and only when it shows a page on the same host as the page about to open. It closes the whole browser in one place only, `Session.End` on Home's hold, and forces only the windows that did not close when asked.
 - A Windows setting changes only after the screen sends back a one-time token from the confirm dialog. The old value is saved to `settings.restore` before the change, so it can be undone.
 - Files are written to a `.tmp.json` file, read back, then moved into place. If another program, such as a virus scanner, holds the file and Windows refuses the move, it is tried again for about a second. A file that fails to load is kept as it is and never overwritten, and the example is used in memory instead.
 - `lib/Json.ahk` is quickCast's own strict JSON reader. The `JSON.ahk` from `thqby/ahk2_lib` that `PLAN.md` names reads `{"a":` and `{"a" 1}` as empty objects without an error, so a damaged file could look empty and be overwritten.
 
 ### Names
 
-AutoHotkey names are not case sensitive, so a local variable named `app`, `config` or `mouse` hides the class `App`, `Config` or `Mouse` for the whole function. Locals in quickCast never share a name with a class. The same goes for built-in functions: a local named `type` hides `Type()`.
+AutoHotkey names are not case sensitive, so a local variable named `app`, `config` or `mouse` hides the class `App`, `Config` or `Mouse` for the whole function. Locals in quickCast never share a name with a class. The same goes for built-in functions: a local named `type` hides `Type()`. The file still loads, and the fault shows only when the function runs. `tests/laptop.test.mjs` checks `laptop/lib/` and `laptop/os/` for a variable, a parameter or a loop name that matches a class or a function of quickCast's own.
 
 ### Device lookups
 
@@ -225,8 +343,10 @@ Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV s
 | File | Holds |
 | --- | --- |
 | `hardware/feather-esp32-s3.json` | The board's outline, holes, height, header order, printed labels and GPIO numbers, with their sources |
+| `hardware/esp32-devkit-v1.json` | The ESP32 dev board for breadboards: its pin rows, printed labels and GPIO numbers, the pins it leaves alone, and its pin for each button, with their sources |
 | `hardware/parts-list.md` | Parts, links, prices and stock, with the date they were checked |
 | `hardware/wiring.md` | The wiring guide. Its pin table and drawing are generated |
+| `hardware/breadboard.md`, `hardware/breadboard-dev-board.md` | The breadboard guides, for the Feather and for the dev board. Their tables and pictures are generated |
 | `hardware/power.md` | Battery, charging, the EN switch and the battery monitor |
 | `hardware/case/remote-case.mjs` | The printable case and its test piece, written with Manifold |
 | `hardware/wokwi/` | The browser simulation |
@@ -236,6 +356,16 @@ Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV s
 - **Pin numbers and special pins:** `variants/adafruit_feather_esp32s3/pins_arduino.h` in Arduino-ESP32 3.3.12. It gives every button pin, and also GPIO 3 and 4 (I2C to the battery monitor), 7 (I2C power), 13 (red LED), 21 (NeoPixel power) and 33 (NeoPixel data). Those six are reserved in `config/keymap.json`.
 - **Header order, printed labels, outline and holes:** Adafruit's Eagle board file in `adafruit/Adafruit-Feather-ESP32-S3-PCB`, commit `2c95ed51a5`. Its README says the files are "common for these products: 5323, 5477, 5885".
 - **Height and USB-C socket:** Adafruit's 3D model for product 5323 in `adafruit/Adafruit_CAD_Parts`, commit `0be074c1c4`. There is no model for 5477, but the board file above shows the two share one circuit board. The model's outline and holes match the board file exactly: 50.8 x 22.86 mm, two 2.5 mm holes at the USB-C end and two 2.2 mm holes at the other.
+
+### Where the dev board facts come from
+
+The dev board is a second, supported board for breadboards only: a 30-pin ESP32 dev board with an ESP-WROOM-32 module, the ESP32 DevKit V1 layout. Each fact has its source in the `sources` field of `hardware/esp32-devkit-v1.json`.
+
+- **Pin order and printed labels:** ELEGOO's picture of its USB-C ESP-32 board, read 2026-12-29: 15 pins in each row, a CP2102 USB chip, and **BOOT** and **EN** buttons. ELEGOO's wiki drawing of the same layout gives the GPIO behind each label.
+- **Which pins a button may use:** Espressif's ESP-IDF GPIO reference for the ESP32 (GPIO 34 to 39 have no pull-up, and GPIO 1 and 3 are the serial port that copies the program) and the ESP32-WROOM-32E datasheet v2.1 (GPIO 6 to 11 belong to the flash, and GPIO 0, 2, 5, 12 and 15 are strapping pins). That leaves exactly 15 pins the board brings out: 4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32 and 33. `checkDevBoard` in `tools/lib/hardware.mjs` fails on a pin that is used twice, not on the board, without a pull-up, or reserved.
+- **Row spacing:** 9 holes (22.86 mm), from one look at the board pressed into a breadboard: one free hole beside each row. TODO: confirm with the board. A board with its rows 10 holes apart covers every hole beside one of them. With that in `esp32-devkit-v1.json`, the layout reports `the board leaves no free hole beside its 3v3 pin row`, and the guide's answer is female-to-male jumper wires.
+- **Length:** from ELEGOO's wiki drawing, scaled by its pin spacing, and rounded up to whole holes.
+- The board's names and keys still come from `config/keymap.json` alone. The seven buttons on the `VIN` row are Up, Down, Left, Right, OK, Back and Home, so with only seven buttons wired, quickCast's screen works.
 
 ### The case
 
@@ -288,6 +418,8 @@ Not modelled by the script: the firmware has `ENABLE_LEVELING_AFTER_G28` and `AU
 
 `tools/lib/breadboard.mjs` places the board and the 15 buttons on two full-size breadboards and draws `hardware/breadboard.svg`. A full-size breadboard has 63 rows, which holds the board and 8 buttons of 12 mm, or 12 buttons alone, so the board sits on breadboard 2 with its 16-pin row facing breadboard 1. Buttons wired to the 16-pin row go on breadboard 1, and buttons wired to the 12-pin row go below the board, so no wire crosses a button. Each button's pin wire and ground wire sit on opposite corners, which only join while it is pressed, so the check traces the circuit with every button turned both ways round. The half-size breadboard has room for only one or two buttons beside the board. The breadboards get a second board, with pin strips, that stays on them, so the board inside the remote needs no pin strips and the case keeps its depth.
 
+The same code draws the dev board's layout, `hardware/breadboard-dev-board.svg`, from `DEV_BOARD_LAYOUT`: the board's `VIN` row in column `b` and its `3V3` row in `i`, and small 6 mm buttons with legs in `e` and `f`, three rows apart, so all 15 fit on two breadboards with the board. `breadboardLayout` reports a pin row with no free hole beside it. `tools/hardware.mjs` checks the dev board's pins and layout with the Feather's, and `npm run generate:wiring` writes both.
+
 ## Website
 
 GitHub Pages publishes `docs/` only. The hardware and firmware guides live elsewhere, so `tools/site.mjs` copies them into `docs/hardware/` and `docs/esp32/` at the same relative paths, with links back into `docs/` adjusted and links to unpublished files turned into plain text. Edit the originals, never the copies, then run `npm run site`. `npm run check` fails if a copy is out of date.
@@ -302,9 +434,10 @@ The remote's program is in `esp32/`, built with PlatformIO. `esp32/README.md` li
 | --- | --- |
 | `remote` | The remote: 15 buttons, battery level, deep sleep and wake |
 | `first-test` | The go or no-go test on a bare board: the Boot button sends `F13`, `F24` and Play/Pause, and the battery level is reported |
+| `dev-board` | The remote on an ESP32 dev board, for breadboards: `board = esp32dev` and `-DQUICKCAST_DEV_BOARD`. The same keys from the second pin table in `keymap.h`, with no battery monitor, no power switches and no sleep. Only the two Bluetooth libraries |
 
 - **Version proof.** PlatformIO's official `espressif32` platform 8.0.0 supplies Arduino-ESP32 3.3.12, so the plan's Arduino CLI fallback is not needed. Its package list pins `framework-arduinoespressif32` ~4.30312.0 and the ESP32-S3 libraries ~3.3.12.
-- **Keys.** The library's own codes match `keymap.h`: `KEY_F13` to `KEY_F24` are 0x68 to 0x73, and `MEDIA_PLAY_PAUSE`, `MEDIA_VOLUME_UP`, `MEDIA_VOLUME_DOWN` and `MEDIA_MUTE` are 0xCD, 0xE9, 0xEA and 0xE2. Keyboard keys are sent with the library's 8-bit `press()` and media keys with its 16-bit `press()`.
+- **Keys.** The library's own codes match `keymap.h`: `KEY_F13` to `KEY_F24` are 0x68 to 0x73, `KEY_PAUSE` is 0x48, and `MEDIA_PLAY_PAUSE`, `MEDIA_VOLUME_UP`, `MEDIA_VOLUME_DOWN`, `MEDIA_MUTE` and `MEDIA_BROWSER_STOP` are 0xCD, 0xE9, 0xEA, 0xE2 and 0x226. Keyboard keys are sent with the library's 8-bit `press()` and media keys with its 16-bit `press()`.
 - **Sleep.** `keyboard.beforeSleep()` releases held keys, as the library's guide asks before deep sleep. The stored bond survives deep sleep, and `begin()` in `setup()` reconnects.
 - **Boot button.** GPIO 0. Adafruit's board file wires the Boot button to the module's pad 4, and pad numbers there are the GPIO number plus 4 for every pin checked.
 - `tools/firmware/key-viewer.ahk` lists every key the remote sends, with times, for the checks below.
@@ -328,6 +461,10 @@ TODO: record the result of touching each pin to `GND` with the key viewer open.
 TODO: record how long a wake press takes to reach the laptop after deep sleep, and after a laptop restart.
 
 TODO: record whether a remote button wakes the laptop from sleep.
+
+`pio run -e dev-board` built on 2026-12-29 with PlatformIO's `espressif32` 8.0.0, Arduino-ESP32 3.3.12: RAM 11.1% (36,268 of 327,680 bytes), flash 44.4% (581,832 of 1,310,720 bytes). Its only warnings are in the keyboard library, as in the Feather's build. A desktop compile of the dev board's path with `-Wall -Wextra -Werror` against the emulator's stand-in headers is in `tests/firmware.test.mjs`.
+
+TODO: record the dev board's first upload, pairing and key viewer check.
 
 ## Emulator results
 
@@ -385,6 +522,15 @@ The owner ran a shorter test on 2026-12-28 with quickCast 1.0.0-alpha.0.13.0. Th
 | Preset 1 did not work. Through a junction, opening any page or program fails with `to-explorer gave no result`, whether the browser is open or not | `lib/to-explorer-run.mjs` did its work only if `import.meta.url` equalled `pathToFileURL(process.argv[1]).href`. Node follows links for the first and not for the second, so behind the junction the script ended with exit code 0 and wrote no result. The setup check passed **to-explorer** because its files were there | The script runs whenever Node reads it, and its work moved to `lib/to-explorer-lib.mjs`. The setup check's **to-explorer** line makes a test run |
 
 The fix was checked from the same three folders in a dry run, which opens nothing. A page opening on the laptop, and the rest of the new presets, wait for the owner's next run.
+
+The owner started the retest of 1.0.0-alpha.0.19.0 on 2026-12-29. **Home** did nothing on the laptop. The receiver's log showed `key down F19` and `key up F19` arriving and pressed, so the remote and the link were sound. Starting the kit's copy in a scratch run, with no window, key or TV, gave the cause at once, and quickCast's own log from the laptop, which reached the shared folder later, shows the same error at the same line for both starts. Two faults, the second found by reading the code, both fixed in 1.0.0-alpha.0.19.1:
+
+| What happened | Why | Fix |
+| --- | --- | --- |
+| No button did anything on the laptop, and nothing said why | `Config.LoadAll` kept the loaded `services.json` in a variable named `services`, which hid the `Services` class, so `Services.Use` failed on every real start since 1.0.0-alpha.0.14.0. The error handler logged it and ended the start, before the keys and the screen. No test called `Config.LoadAll`, and the one test that starts quickCast was skipped by `QUICKCAST_SELF_TEST=0` | The variable is renamed, a test loads the config folder, a test checks every name, an error while starting closes quickCast with a message, and `QUICKCAST_SELF_TEST=offscreen` runs the start test with nothing on screen |
+| Not seen: a tap could act as a hold, or the next press could be ignored | `Keys.Down` marked the button down only after `Actions.Plan` returned. A release that arrived during a slow reading of the page's address found the button not down, and was dropped | The button counts as down first, and a release during the reading is acted on when it ends |
+
+Starting quickCast for real, with its test window off screen, then passed here. A key press, a browser window, the laptop and the TV wait for the owner's next run.
 
 ## Casting test
 

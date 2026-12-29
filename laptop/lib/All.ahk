@@ -10,6 +10,12 @@
 #Include Mouse.ahk
 #Include Overlay.ahk
 #Include Browser.ahk
+#Include Services.ahk
+#Include Playback.ahk
+#Include Session.ahk
+#Include FrontWindow.ahk
+#Include Streams.ahk
+#Include ButtonMap.ahk
 #Include Presets.ahk
 #Include Tv.ahk
 #Include Setup.ahk

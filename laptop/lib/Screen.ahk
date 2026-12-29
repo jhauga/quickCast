@@ -12,9 +12,13 @@ class Screen {
     static ready := false
     static visible := false
     static windowed := false
+    static offScreen := false
 
-    static Create(windowed := false) {
+    ; offScreen puts a windowed screen past the right edge of every monitor: WebView2
+    ; runs the page as it does in a window that shows, and nothing shows.
+    static Create(windowed := false, offScreen := false) {
         Screen.windowed := windowed
+        Screen.offScreen := windowed && offScreen
         g := Gui("-Caption -DPIScale" (windowed ? " +ToolWindow" : ""), "quickCast")
         g.BackColor := "0B1E3A"
         g.OnEvent("Close", (*) => Screen.Hide())
@@ -41,6 +45,8 @@ class Screen {
     }
 
     static Geometry() {
+        if Screen.offScreen   ; 76 to 78: the left, top and width of all monitors together
+            return Format("x{1} y{2} w960 h540", SysGet(76) + SysGet(78) + 200, SysGet(77))
         if Screen.windowed
             return "x0 y0 w960 h540"
         MonitorGet(MonitorGetPrimary(), &left, &top, &right, &bottom)
@@ -99,7 +105,9 @@ class Screen {
 
     static Nav(action) => Screen.Post(Map("type", "nav", "action", action))
 
-    static Go(screenName) => Screen.Post(Map("type", "go", "screen", screenName))
+    ; focus, if given, is the key of the item to highlight there.
+    static Go(screenName, focus := "") => Screen.Post(focus = "" ? Map("type", "go", "screen", screenName)
+        : Map("type", "go", "screen", screenName, "focus", focus))
 
     ; The controller is made while the window is hidden, so WebView2 starts out not
     ; visible and draws nothing until it is told the window is showing.

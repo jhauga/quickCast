@@ -20,14 +20,14 @@
     { "id": "right", "name": "Right", "key": "F16", "pin": 15, "label": "A3", "wake": true, "action": { "press": "move.right" }, "description": "Move right" },
     { "id": "ok", "name": "OK", "key": "F17", "pin": 14, "label": "A4", "wake": true, "action": { "press": "select" }, "description": "Select" },
     { "id": "back", "name": "Back", "key": "F18", "pin": 8, "label": "A5", "wake": true, "action": { "press": "back" }, "description": "Go back" },
-    { "id": "home", "name": "Home", "key": "F19", "pin": 5, "label": "D5", "wake": true, "action": { "press": "home", "hold": "tv.disconnect" }, "description": "Press: open quickCast and connect. Hold: disconnect" },
+    { "id": "home", "name": "Home", "key": "F19", "pin": 5, "label": "D5", "wake": true, "action": { "press": "home", "hold": "session.end" }, "description": "Press: open quickCast and connect. Hold: close the browser and disconnect" },
     { "id": "mouse", "name": "Mouse", "key": "F20", "pin": 36, "label": "SCK", "wake": false, "action": { "press": "mouse.toggle" }, "description": "Turn mouse mode on or off" },
     { "id": "bookmark", "name": "Bookmark", "key": "F21", "pin": 6, "label": "D6", "wake": true, "action": { "press": "bookmark.save" }, "description": "Save the current page" },
     { "id": "preset1", "name": "Preset 1", "key": "F22", "pin": 9, "label": "D9", "wake": true, "action": { "press": "preset.1" }, "description": "Run preset 1" },
     { "id": "preset2", "name": "Preset 2", "key": "F23", "pin": 10, "label": "D10", "wake": true, "action": { "press": "preset.2" }, "description": "Run preset 2" },
     { "id": "preset3", "name": "Preset 3", "key": "F24", "pin": 11, "label": "D11", "wake": true, "action": { "press": "preset.3" }, "description": "Run preset 3" },
     { "id": "playPause", "name": "Play/Pause", "key": "Media_Play_Pause", "pin": 12, "label": "D12", "wake": true, "action": { "press": "media.playPause" }, "description": "Play or pause" },
-    { "id": "volumeUp", "name": "Volume up", "key": "Volume_Up", "pin": 38, "label": "RX", "wake": false, "action": { "press": "media.volumeUp" }, "description": "Louder" },
-    { "id": "volumeDown", "name": "Volume down", "key": "Volume_Down", "pin": 39, "label": "TX", "wake": false, "action": { "press": "media.volumeDown" }, "description": "Quieter" }
+    { "id": "close", "name": "Close", "key": "Browser_Stop", "pin": 38, "label": "RX", "wake": false, "action": { "press": "window.close" }, "description": "Close the window in front" },
+    { "id": "minimize", "name": "Minimize", "key": "Pause", "pin": 39, "label": "TX", "wake": false, "action": { "press": "window.minimize" }, "description": "Minimize the window in front" }
   ]
 }

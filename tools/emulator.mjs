@@ -48,8 +48,8 @@ const SYMBOLS = {
   preset2: "2",
   preset3: "3",
   playPause: "▶❙❙",
-  volumeUp: "+",
-  volumeDown: "-",
+  close: "✕",
+  minimize: "─",
 };
 
 // A C++ wide string literal, ASCII only.

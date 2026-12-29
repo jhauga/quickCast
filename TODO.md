@@ -566,6 +566,389 @@ fault was found by reproducing it. Version update: patch, `1.0.0-alpha.0.13.0` t
 - [ ] Decide on the same test of the started script in the 11 scripts under `tools/`. It
   is a `TODO:` in `docs/developers.md`
 
+## Phase 26: Streaming Services, and Back Goes Home
+
+The first phase of `.claude/prompts/finalize-second-two-computer-test.prompt.md`, from the
+owner's asks R8 and R9 after the second two-computer test: the buttons do the same in a
+video on every streaming service, and **Back** in a video goes to the service's home page.
+Version update: minor, `1.0.0-alpha.0.13.1` to `1.0.0-alpha.0.14.0`.
+
+- [x] `config/services.json` and its schema: Netflix and YouTube, each key from the
+  service's own keyboard shortcut page, read 2026-12-28, with its address beside it.
+  Loaded by `Config.LoadAll` with `Validate.Services`, and checked by `validateServices`
+  in `tools/lib/config.mjs` and `npm run check:config`
+- [x] The video actions, resolved through the table when the button is pressed, with the
+  general keys as the fallback, and a note in place of a guessed episode key
+- [x] One `streamingVideo` block in `config/programs.json` in place of `netflixVideo`,
+  matched by the new `video` condition. The `browser` block stays
+- [x] **Back** in a video: leaves full screen, then opens the service's home page in the
+  same tab through `BrowserPage.TypeAddress`, the code `runBookmarklet` now shares
+- [x] The preset steps `fullScreen` and `toggleFullScreen` are unchanged, and the owner's
+  presets are untouched
+- [x] Tests: the schema, a key without its source or date, a site in two services and a
+  home page on another site in `tests/config.test.mjs`. In `tests/ahk/run.ahk`, with
+  stand-ins: the same button on both services and an unknown site, the fallback, the
+  home page in all three cases, a page that is not a service, and the matching blocks
+- [x] Guides: the cheat sheet's **Keys in streaming video** table with its sources,
+  **Watching a video** in `docs/set-up-the-laptop.md`, and the services table in
+  `docs/developers.md`. Website copies refreshed
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, the AutoHotkey tests and
+  `npm run check` pass
+  - Passed 2026-12-28: 201 tests with 2 skipped (the two window tests, by the quiet
+    rule), 190 AutoHotkey checks among them, and all 9 checks. Built with `CXX` set to
+    the MinGW-Builds `g++` 15.2 in `.tmp/gcc15/`
+  - Not run: any key pressed on a real page, and **Back** typing into a real address
+    bar. Both are for the retest on the laptop
+
+## Phase 27: Pause Without Starting, and Episode Change
+
+The second phase of the same plan, from the owner's asks R1 and R3: Preset 1 should
+pause the episode without letting it play, and the episode actions that holding **Left**
+and **Right** will use in Phase 28. Version update: minor, `1.0.0-alpha.0.14.0` to
+`1.0.0-alpha.0.15.0`.
+
+- [x] The playback helper, `laptop/os/windows-playback.ps1`, with the requests `report`,
+  `pause`, `waitPause`, `next` and `previous`, run through `Os.Playback`, read by
+  `Playback.Ask` with one log line per use. Its `report` run read-only on this computer
+  - Ran 2026-12-29 with nothing playing: `session none`, `result reported`, in about
+    0.1 seconds for `chrome.exe` and `msedge.exe`. `waitPause` with a program name that
+    matches nothing waited its 2 seconds and answered `none`
+- [x] The preset step `pauseWhenPlaying`, in the presets schema, `Validate.STEPS`,
+  `Presets.Step`, its label and the Presets screen's step list
+- [x] The owner's Preset 1 in `config/presets.json` and
+  `.user-tests/owner-workflow/presets.json`: open the play bookmark, wait for Chrome,
+  pause when the video starts, with `Space` after 8 seconds as the fallback. The old one
+  is kept in `.user-tests/owner-workflow/as-tested-2026-12-28/`
+- [x] The glance R1 asked for: the helper works here as far as this computer can show,
+  so the fixed wait is replaced
+- [x] Episode actions: through Windows first, then the service's key, then for the
+  previous episode the video seen before in the same window (`Episodes`), else a note
+- [x] Tests with a stand-in for the helper: each answer for the step and both episode
+  actions, and no play or pause key pressed on `none` without a fallback
+- [x] `docs/developers.md` and `docs/play-with-a-filter.md`. Website copies refreshed
+- [x] Check: the tests and `npm run check` pass
+  - Passed 2026-12-29: 203 tests with 2 skipped (the two window tests, by the quiet
+    rule), 219 AutoHotkey checks among them, and all 9 checks. The test runs were made
+    on a separate, invisible desktop with `.tmp/scripts/hidden-run.ps1`, after a first
+    run showed AutoHotkey's error box on this computer's screen for about three minutes
+  - Not run: any pause, next or previous request, and a real page
+
+## Phase 28: Holds, and Holding Home Ends the Session
+
+The third phase of the same plan, from the owner's asks R2 and R3: holding **Home** pauses
+the video, closes the web browser and disconnects the TV, and holding **Left** or
+**Right** in a video changes the episode. Version update: minor, `1.0.0-alpha.0.15.0` to
+`1.0.0-alpha.0.16.0`.
+
+- [x] `Keys.ahk` and `Actions.ahk`: where the laptop is, and the hold time there, read
+  once when the button goes down (`Actions.Plan`). A button with a hold acts on release
+  and does not repeat. Mouse mode keeps every down and up
+- [x] `programs.json` and its schema: `{ press, hold, holdMs }`, from 800 to 5000 ms. In
+  the video block, **Left** holds for the previous episode and **Right** for the next, at
+  2000 ms
+- [x] `session.end` on Home's hold (`laptop/lib/Session.ahk`): pause, ask every browser
+  window to close, force only what is left after 5 seconds, then disconnect, also with no
+  TV. The Home rule in `tools/lib/config.mjs` and `Validate.Keymap`. `tv.disconnect`
+  stays for the tile and the preset step
+- [x] Every copy follows: `demo.js`, the screen's hold label and Disconnect tile, the
+  routing test, the on-screen remote's layout test, and the cheat sheet's press and hold
+  text
+- [x] Tests in `tests/ahk/run.ahk`: short and long **Left** and **Right** in a video, the
+  arrows elsewhere, mouse mode in both places, Home's time against the arrows', the whole
+  path to the episode note, and ending the session with and without a TV, with stand-ins
+- [x] Guides: `README.md`, `docs/index.md`, `docs/set-up-the-laptop.md`,
+  `docs/test-with-the-tv.md`, `docs/end-to-end-checklist.md`, `docs/play-with-a-filter.md`,
+  `esp32/emulator/README.md` and `docs/developers.md`. Website copies refreshed. The
+  owner's workflow notes in `.user-tests/owner-workflow/README.md`
+- [x] Check: the tests and `npm run check` pass
+  - Passed 2026-12-29: 207 tests with 2 skipped (the two window tests, by the quiet
+    rule), 242 AutoHotkey checks among them, and all 9 checks, run on the invisible
+    desktop. `check:screen` holds Home on all 22 screens, now as `session.end`. The
+    **Left** and **Right** holds apply in a video outside quickCast's screen, so the
+    AutoHotkey tests cover them
+  - Not run: a real browser being closed, and a real hold from the on-screen remote
+
+## Phase 29: The Minimize and Close Buttons
+
+The fourth phase of the same plan, from the owner's asks R4 and R5: the volume buttons
+become **Minimize** and **Close**, the buttons at the top right of a window. Version
+update: minor, `1.0.0-alpha.0.16.0` to `1.0.0-alpha.0.17.0`.
+
+- [x] The two keys, `Pause` (0x48) and `Browser_Stop` (0x226), checked against the five
+  tests with Microsoft's scan code and key code tables and the board library's headers,
+  and added to every list of keys: the key map schema, `Validate.REMOTE_KEYS`,
+  `HID_USAGES`, `hid_keys.h`, `SKETCH_KEYS`, the key viewer and the tests on key ranges
+- [x] `config/keymap.json`: `minimize` and `close`, named **Minimize** and **Close**, on the
+  same pins and wake flags
+- [x] Every copy: `demo.js`, the case's `GRID`, both remotes' layouts and signs (a short
+  line and an X), `SYMBOLS`, the cheat sheet, the test keys, the layout sketch in
+  `hardware/wiring.md`, and the generated files in the plan's order
+- [x] The Wokwi model: its buttons, labels, keys and what its small screen says, with
+  `tests/host/wokwi_sketch_test.cpp`
+- [x] `hardware/case/remote-case.mjs`: the ids in `GRID`. The print files came out
+  unchanged, and `check:case` confirms they match the model
+- [x] `window.minimize` and `window.close` in `laptop/lib/FrontWindow.ahk`, with
+  `Os.MinimizeWindow`, `Os.CloseWindow`, `Os.WindowExists` and `Os.IsShellWindow`. Home
+  comes forward, with no TV connection started. Neither repeats
+- [x] The volume actions stay in the list of actions, on no button by default
+- [x] The on-screen remote and the receiver rebuilt with `g++` 15.2
+- [x] Tests: the actions with stand-ins, the two keys in the host and emulator tests, and
+  all 15 buttons end to end through the receiver on `127.0.0.1` with `--no-keys`
+- [x] Guides, and `docs/developers.md`: the keys and why. Website copies refreshed
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run test:host`, the AutoHotkey
+  tests and `npm run check` pass, and both remote programs build for the Feather
+  - Passed 2026-12-29: 207 tests with 2 skipped (the two window tests, by the quiet
+    rule), 252 AutoHotkey checks among them, all 9 checks, and 5 host test files with
+    127 checks in the Wokwi one. `remote` and `first-test` built with no warning, at
+    47.1% and 46.4% of flash, and the Wokwi sketch at 9.8%
+  - Not run: a real window being minimized or closed, and the two keys from a real board
+
+## Phase 30: The Quick Streaming Row
+
+The fifth phase of the same plan, from the owner's ask R6: a row at the bottom of Home with
+a tile for each streaming window, to bring it back full screen. Version update: minor,
+`1.0.0-alpha.0.17.0` to `1.0.0-alpha.0.18.0`.
+
+- [x] The list of streaming windows, `laptop/lib/Streams.ahk`, kept up to date by
+  `BrowserPage.Track` and by **Minimize**
+- [x] The picture of a window, taken before it is minimized, made 320 by 180, and tested
+  for being blank (`Os.WindowPicture`), in memory only
+  - Tried 2026-12-29 on the invisible desktop with two windows made for it: a JPEG of
+    about 5 KB in under 50 ms, and an all-black window found blank
+- [x] The messages: `streams` in the state, `streamPicture`, `go` with `focus` and
+  `windowButton` to the screen, `openStream` and `closeStream` from it, in
+  `bridge-messages.json`, `App.OnPageMessage`, `normalizeState` and the demo host
+- [x] The row on Home with the heading, the paragraph and the tiles, drawn by `drawView` and
+  `drawTile` with classes
+- [x] All five rows usable: Home scrolls by whole rows, the highlighted tile is always
+  whole with its ring, a fade shows while more rows are below, and the row is placed
+  again after a resize
+- [x] OK on a tile, Close on a tile, focus on the tile after **Minimize**, and
+  `window.restore`
+- [x] Tests: the list with stand-in windows, a blank picture giving the name tile, the
+  pictures' messages, the row absent when the list is empty, and the self-test with demo
+  entries
+- [x] `docs/assets/screen/home-quick-streaming.png` from the demo data, in
+  `docs/set-up-the-laptop.md`, and `docs/developers.md`. Website copies refreshed
+- [x] Check: the tests and `npm run check` pass, with `check:screen` opening Home with the
+  row
+  - Passed 2026-12-29: 211 tests with 2 skipped (the two window tests, by the quiet
+    rule), 275 AutoHotkey checks among them, and all 9 checks. `check:screen` made 627
+    checks on 23 screens, one of them Home with a Quick Streaming tile highlighted
+  - Not run: a picture of a real browser window, and whether a protected video comes
+    out black
+
+## Phase 31: The Buttons Screen
+
+The sixth phase of the same plan, from the owner's ask R7: change what a button does on a
+screen, the way mouse software maps a mouse's buttons. Version update: minor,
+`1.0.0-alpha.0.18.0` to `1.0.0-alpha.0.19.0`.
+
+- [x] `config/buttons.json` as a personal file: `Config.ahk`, `Validate.Buttons`,
+  `config/examples/`, `config/schemas/`, `.gitignore`, `tools/lib/config.mjs`, the example
+  list in `tests/ahk/run.ahk`, and the file table in `docs/developers.md`
+- [x] The mapping order starts with the owner's file: the place's change, the block, the
+  change for everywhere, then the key map, for the press and the hold each
+- [x] The screen in place of **Buttons in each program**, reached from **Settings**: the
+  places, the remote drawn in the case's layout, a card for the highlighted button, a
+  side panel for its press and hold, and every action in groups, likely ones first.
+  Works with the remote and with clicks. In the self-test's list of screens
+- [x] Every action's plain name in `laptop/gui/js/actions.js`, used by the screen and the
+  cheat sheet
+- [x] The messages `saveButton`, `restoreButton` and `restoreButtons`, with checks on the
+  place, the slot and the action name in `Bridge.ahk`
+- [x] Tests: the file's schema and `Validate` check, the mapping order, Home's press
+  refused, restoring, a damaged file falling back to the defaults, and the screen in
+  the self-test
+- [x] **Change what a button does** in `docs/set-up-the-laptop.md`, with
+  `docs/assets/screen/buttons.png` from the demo data, and one line on the cheat sheet
+- [x] Check: the tests and `npm run check` pass
+  - Passed 2026-12-29: 223 tests with 2 skipped (the two window tests, by the quiet
+    rule), 301 AutoHotkey checks among them, and all 9 checks. `check:screen` made 779
+    checks on 27 screens, five of them the new ones
+  - A first full run took 9 minutes, one test file stayed open after its tests and was
+    stopped, and one timing test in `tests/two-computers.test.mjs` saw an extra
+    `key release-all`, the receiver's 600 ms silence rule on a slow moment. The second
+    run, unchanged, passed every test in 41 seconds. If the timing test fails again
+    under load, its wait is worth widening
+  - Not run: the screen with a real remote
+
+## Phase 32: The Retest
+
+The seventh phase of the same plan, from the owner's ask R10: the kit made again and a
+short retest instruction, with a PASS line that only the owner ticks. Only files Git
+ignores changed, with this file, so it applies no version update.
+
+- [x] The kit's scripts updated for every file the laptop now needs: the kit maker carries
+  `config/services.json`, and the laptop's check looks for it, the playback helper and
+  the example `buttons.json`. The kit made again with `controller\1-make-laptop-kit.cmd`,
+  started by its path in the project, with quickCast 1.0.0-alpha.0.19.0
+- [x] The second run's files kept as `START-HERE-2026-12-28.md` and
+  `FEEDBACK-2026-12-28.md`
+- [x] A new `START-HERE.md`, 57 lines before its table of troubles: starting both
+  computers, then the 11 checks, each with a button and one thing to see, "to confirm" on
+  checks 2, 4, 5 and 10, one line on holding a button, and where to choose 3 seconds
+- [x] A new `FEEDBACK.md`: a tick box per check, room for problems and wishes, the three
+  questions about the parts with the answers taken when left empty, and the PASS line
+  last. `controller\3-add-feedback.cmd` adds a problem block above it, through
+  `controller\add-problem.mjs`
+- [x] `source-map.json` and `GOAL.md` follow the new instruction and the plan's asks
+- [x] `.claude/prompts/two-computer-test-feedback.prompt.md`: where each feature under test
+  lives, and that a pass is the owner's tick of the PASS line and nothing else
+- [x] Check: `check-steps.mjs` passes, every laptop script runs in dry mode on a scratch
+  copy of the kit, every controller script runs in dry mode, and Git shows nothing from
+  `.user-tests`
+  - Passed 2026-12-29: 20 entries. The laptop's check found every kit file, version
+    1.0.0-alpha.0.19.0, opening a page working, and would swap in the new presets
+  - Not run: any of it on the laptop, or with the TV
+- [x] Owner: run the retest in `.user-tests/two-computer-test/START-HERE.md`, fill in its
+  `FEEDBACK.md`, and tick its PASS line when the retest worked well enough. Then run the
+  same `handleBigTasks` line again for the real remote
+  - Done 2026-12-29: all 11 checks ticked and the PASS line ticked
+
+## Phase 32a: quickCast Did Not Start
+
+From the owner's retest of 2026-12-29: **Home** did nothing on the laptop. The laptop's
+receiver log showed the key arriving. The fault was found by starting the kit's copy of
+quickCast in a scratch run with no window, no key and no TV, and the laptop's own log,
+which reached the shared folder later, shows the same error at the same line. Version update: patch, `1.0.0-alpha.0.19.0` to
+`1.0.0-alpha.0.19.1`. Its items are listed here only.
+
+- [x] Fault in quickCast: `Config.LoadAll` had a variable named `services`, which hid
+  the `Services` class, so every real start since 1.0.0-alpha.0.14.0 ended partway with
+  no message, and no button did anything
+- [x] Fault in quickCast: a button let go while the place was still being read lost its
+  release, so a tap could become a hold. Found by reading the code, not seen in the retest
+- [x] An error while starting shows a message and closes quickCast
+- [x] Why no test saw it: only the two window tests start quickCast as a person does, and
+  the quiet rule skips them. `--off-screen` and `QUICKCAST_SELF_TEST=offscreen` start it
+  for real with its window past the edge of every monitor
+- [x] Tests that would have caught each: `Config.LoadAll` on a copy of the config folder,
+  the early release, and a check that no variable hides a class or a function
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=offscreen`, `npm run check` and
+  `check-steps.mjs` pass. The scratch run fails before the fix and passes after it
+  - Also tried for real, off screen or read-only: the playback helper's `report`, and the
+    window functions behind Minimize, Close and the Quick Streaming picture, on a scratch
+    window
+  - Not run: a key press, a browser window, the laptop or the TV
+- [x] Owner: run the retest again, from A2 of
+  `.user-tests/two-computer-test/START-HERE.md`
+  - Done 2026-12-29: it passed
+
+## Phase 33: The Remote's Program on the ELEGOO Board
+
+The eighth phase of the same plan, from the owner's ask R11, started once the owner ticked
+the PASS line: the remote's program and a breadboard layout for a common ESP32 dev board
+with an ESP-WROOM-32 module. Version update: minor, `1.0.0-alpha.0.19.1` to
+`1.0.0-alpha.0.20.0`.
+
+- [x] The owner's three answers read: 32 pins, about one free hole beside each row, and
+  over 50 buttons with the size left empty, so the small 6 mm kind is taken. ELEGOO's own
+  picture of the board shows 30 pins. Both are in the decisions file, with the size
+- [x] `hardware/esp32-devkit-v1.json`: the pin rows, printed labels and GPIO numbers from
+  ELEGOO's picture and wiki drawing, the pins left alone from Espressif's GPIO reference
+  and the ESP32-WROOM-32E datasheet, and the pin for each button, each with its source
+- [x] `checkDevBoard` in `tools/lib/hardware.mjs`: every pin on the board, unique, with a
+  pull-up, and none the chip needs for itself
+- [x] A second table in `keymap.h` for `QUICKCAST_DEV_BOARD`, and the `dev-board`
+  environment: `esp32dev`, no battery monitor, no power switches, no sleep. The Feather's
+  build and its tests stay as they were. CI builds all three
+- [x] Built here with the project's PlatformIO: RAM 11.1% (36,268 bytes), flash 44.4%
+  (581,832 of 1,310,720 bytes), warnings only in the keyboard library. The Feather's
+  `remote` and `first-test` still build
+- [x] The PC build of `main.cpp` and the emulator tests pass, and a desktop compile of the
+  dev board's path with warnings as errors is a test
+- [x] `tools/lib/breadboard.mjs` draws the dev board too: its `VIN` row in `b`, its `3V3`
+  row in `i`, 6 mm buttons, all 15 on two breadboards. `check:hardware` proves it as it
+  proves the Feather's, and reports a row with no free hole beside it
+- [x] `hardware/breadboard-dev-board.md`, generated where the Feather's is, in `MIRRORED`,
+  and linked once from `docs/program-the-remote.md` and from the parts list. It says the
+  board does not fit the case, has no battery and does not sleep
+- [x] `esp32/README.md` and `docs/developers.md`: the second build, how to make and copy
+  it, and what differs. `npm run site`
+- [x] Check: both boards' programs build, `npm test` with `QUICKCAST_SELF_TEST=offscreen`,
+  `npm run test:host` and `npm run check` pass
+  - Passed 2026-12-29: 238 tests, 237 passed and 1 skipped (the screen copy, by the
+    quiet rule), 6 desktop C++ tests, and all 9 checks
+  - Not run: the program on a real board
+
+## Phase 34: The Real-Controller Folder
+
+The ninth phase of the same plan, from the owner's ask R11: `.user-tests/real-controller/`,
+everything the laptop needs to flash one ELEGOO board, wire the buttons on breadboards and
+run the retest's checks with them. Only files Git ignores changed, with this file, so it
+applies no version update.
+
+- [x] `make-laptop-kit.cmd`, run here by its path in the project: it builds the dev board's
+  program, merges the bootloader, partition table, `boot_app0` and program into
+  `board/quickcast-remote-dev-board.bin` with esptool's `merge-bin`, writes
+  `board/BUILD.txt` with its SHA-256, and copies quickCast's files and the laptop's
+  scripts. The laptop needs no PlatformIO and no Python
+- [x] esptool 5.7.0 for Windows from its GitHub release page, checked against the SHA-256
+  GitHub lists, with the version and checksum in `esptool/SOURCE.txt`. The laptop's check
+  checks it again before it unzips it
+- [x] The merged file proved byte for byte: each part at 0x1000, 0x8000, 0xe000 and
+  0x10000, 0xFF before the bootloader, and the bootloader's header at DIO and 4 MB
+- [x] The laptop's scripts, each with `--dry`: the check (AutoHotkey, Node.js, kit files,
+  esptool, the program, the board's port and the USB chip Windows names, Bluetooth, the
+  pairing), flashing, the key viewer, starting quickCast without the receiver, stopping
+  it with the logs, and `kit-helper.ps1` for the questions to Windows
+- [x] The laptop's own settings, bookmarks, presets, buttons, apps and filter carry over
+  from the two-computer kit the first time, and are never replaced after
+- [x] `START-HERE.md` for a reader who has built a breadboard computer: the parts, the
+  board's pins and why the others are left alone, flashing, pairing, one press with one
+  wire, the drawing and its tables, every button, the retest's checks with real buttons,
+  and a table of troubles. `breadboard.svg` is the drawing as a picture
+- [x] What the owner may have missed, each from a source: the case and battery are the
+  Feather's, any USB power works, a data cable, the CP210x driver from Silicon Labs,
+  program one board of three, pair again after flashing again, no receiver, and which
+  seven buttons to wire first
+- [x] `FEEDBACK.md` for this test, and `.claude/prompts/two-computer-test-feedback.prompt.md`
+  extended to read it. `check-steps.mjs` checks the instruction against the code
+- [x] Check: every script runs in dry mode on a scratch copy, and the check runs for real
+  there too. The flashing command read back against esptool's own help, and esptool
+  accepted it up to opening a port that does not exist. Git shows nothing from
+  `.user-tests`
+  - Passed 2026-12-29: `check-steps.mjs` passes, and fails on a changed table, key or
+    hold time
+  - Not run: flashing, pairing, a button, the laptop, the TV
+- [ ] Owner: on the laptop, follow `.user-tests/real-controller/START-HERE.md`, then fill in
+  its `FEEDBACK.md` and run the feedback prompt
+
+## Phase 35: Lighter Guides
+
+The last phase of the same plan, from the owner's ask R12: the plain-language guides made
+direct and DRY, now that what they describe has passed. With it, the owner's wish from the
+retest, as decision 4 of the plan's decisions file recommends. Version update: minor,
+`1.0.0-alpha.0.20.0` to `1.0.0-alpha.0.21.0`.
+
+- [x] The owner's wish: in a streaming video, **Up** goes full screen and **Down** back to
+  the normal window, in `config/programs.json`, with the demo, the **Buttons** screen's
+  likely list, the cheat sheet, the set-up guide, `docs/developers.md` and tests. The
+  real-remote test gained D5 for it, and the kit was made again
+- [x] Every guide with the `explain-like-i-am-5` marker read against the plan's **Guide style**
+  and rewritten where it broke it: `README.md`, `docs/index.md`, `docs/build-the-remote.md`,
+  `docs/end-to-end-checklist.md`, `docs/play-with-a-filter.md`, `docs/program-the-remote.md`,
+  `docs/set-up-the-laptop.md`, `docs/test-with-the-tv.md`, `docs/try-without-the-remote.md`
+  and `hardware/wokwi/README.md`, 1,466 lines to 1,365 with `esp32/README.md`
+- [x] The three planning findings: quickCast started once in `docs/test-with-the-tv.md`,
+  with the emulator steps left to their own guide; the Command Prompt explained once in
+  `docs/try-without-the-remote.md`; copying the program and pairing told only in
+  `docs/program-the-remote.md`, with `esp32/README.md` linking to it
+- [x] Facts, linked headings and the guides' order kept. Searched once more for text about
+  how a page came to be, real names and addresses: only the dates prices were checked
+- [x] `docs/developers.md`: only **Up** and **Down** in a video, which no earlier phase
+  recorded. `npm run site`
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=offscreen`, `npm run check` with the link
+  check, and `git grep` for private data
+  - Passed 2026-12-29: 239 tests, 238 passed and 1 skipped (the screen copy, by the quiet
+    rule), all 9 checks with 782 screen checks, the link check over 35 guides, and no
+    private value in a staged file. The real-remote kit was made again with 0.21.0, and
+    its `check-steps.mjs` passes
+  - Not run: any guide followed by a reader on real hardware
+- [ ] Owner: decision 5 of the plan's decisions file, the release at the end. The plan
+  staged everything and committed nothing
+
 ## Complete
 
 > 81 earlier items in `TODO-archive.md`, newest last.

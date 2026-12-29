@@ -1,13 +1,17 @@
 // The breadboard layout for trying the remote before anything is soldered: where the
 // board, each button and each jumper wire go on two full-size breadboards. Worked out
-// from config/keymap.json and feather-esp32-s3.json, drawn as hardware/breadboard.svg,
-// and checked: every hole is used once, nothing overlaps, every wire reaches, and each
-// button joins only its own pin to GND, whichever way round the button sits.
+// from config/keymap.json and a board's description, drawn as an SVG picture, and
+// checked: every hole is used once, nothing overlaps, every wire reaches, and each
+// button joins only its own pin to GND, whichever way round the button sits. Two boards
+// have a layout: the Feather, in hardware/breadboard.md, and the ESP32 dev board, in
+// hardware/breadboard-dev-board.md.
 import { join } from "node:path";
 import { HARDWARE_DIR } from "./hardware.mjs";
 
 export const BREADBOARD_DOC = join(HARDWARE_DIR, "breadboard.md");
 export const BREADBOARD_SVG = join(HARDWARE_DIR, "breadboard.svg");
+export const DEV_BREADBOARD_DOC = join(HARDWARE_DIR, "breadboard-dev-board.md");
+export const DEV_BREADBOARD_SVG = join(HARDWARE_DIR, "breadboard-dev-board.svg");
 
 const PITCH = 2.54; // mm between neighbouring holes
 
@@ -27,12 +31,41 @@ const EDGE_RIGHT = 5.5 + BREADBOARD.widthMm / PITCH / 2;
 // g, two rows apart. Opposite corners only join while the button is pressed, so the pin
 // wire goes to one corner's row and the ground wire to the other's.
 export const BUTTON = { sizeMm: 12, legColumns: ["d", "g"], legRows: 2, pinColumn: "j", groundColumn: "a" };
+// The small 6 mm buttons of beginner kits sit the same way, with legs in columns e and f.
+export const SMALL_BUTTON = { sizeMm: 6, legColumns: ["e", "f"], legRows: 2, pinColumn: "j", groundColumn: "a" };
 
-// The board sits on breadboard 2, USB-C end towards row 1, with its 16-pin row in column
-// c, facing breadboard 1. Buttons wired to the 16-pin row go on breadboard 1, and buttons
-// wired to the 12-pin row go below the board, so no wire crosses a button.
-const FEATHER = { breadboard: 1, firstRow: 3, longColumn: "c" };
-const BUTTONS_FOR_HEADER = { long: 0, short: 1 };
+// The board sits on breadboard 2, USB end towards row 1, with one of its pin rows (the
+// anchor) in the given column, facing breadboard 1. Buttons wired to that row go on
+// breadboard 1, and buttons wired to the other row go below the board, so no wire
+// crosses a button.
+export const FEATHER_LAYOUT = {
+  name: "Feather ESP32-S3",
+  file: "feather-esp32-s3.json",
+  title: "quickCast remote on two breadboards",
+  sources: "config/keymap.json",
+  usb: "USB-C",
+  breadboard: 1,
+  firstRow: 3,
+  anchor: "long",
+  anchorColumn: "c",
+  buttonsForHeader: { long: 0, short: 1 },
+  rowNames: { long: "16-pin row", short: "12-pin row" },
+  button: BUTTON,
+};
+export const DEV_BOARD_LAYOUT = {
+  name: "ESP32 dev board",
+  file: "esp32-devkit-v1.json",
+  title: "quickCast remote on two breadboards with an ESP32 dev board",
+  sources: "config/keymap.json and hardware/esp32-devkit-v1.json",
+  usb: "USB",
+  breadboard: 1,
+  firstRow: 5,
+  anchor: "vin",
+  anchorColumn: "b",
+  buttonsForHeader: { vin: 0, "3v3": 1 },
+  rowNames: { vin: "`VIN` row", "3v3": "`3V3` row" },
+  button: SMALL_BUTTON,
+};
 const LINK_ROW = 63; // where the two ground rails are joined
 
 const GAP_MM = 0.5; // the least space between two parts
@@ -45,78 +78,86 @@ const name = (index) => `Breadboard ${index + 1}`;
 
 // Rows where a button's top leg can go on one breadboard: its body starts at or after
 // firstTop and ends within the breadboard.
-function slots(firstTop) {
-  const half = BUTTON.sizeMm / 2 / PITCH;
-  const centre = BUTTON.legRows / 2;
-  const step = Math.ceil((BUTTON.sizeMm + GAP_MM) / PITCH);
+function slots(firstTop, button) {
+  const half = button.sizeMm / 2 / PITCH;
+  const centre = button.legRows / 2;
+  const step = Math.ceil((button.sizeMm + GAP_MM) / PITCH);
   const out = [];
-  for (let row = Math.ceil(snap(firstTop + half - centre)); row + BUTTON.legRows <= BREADBOARD.rows && row + centre + half <= BREADBOARD.rows + 1; row += step) {
+  for (let row = Math.ceil(snap(firstTop + half - centre)); row + button.legRows <= BREADBOARD.rows && row + centre + half <= BREADBOARD.rows + 1; row += step) {
     out.push(row);
   }
   return out;
 }
 
-export function breadboardLayout(keymap, board) {
+export function breadboardLayout(keymap, boardData, profile = FEATHER_LAYOUT) {
   const errors = [];
-  const { long } = board.headers;
-  const toRow = (x) => snap(FEATHER.firstRow + (x - long.firstX) / PITCH);
-  const toColumn = (y) => snap(COLUMNS[FEATHER.longColumn] + (y - long.y) / PITCH);
+  const shape = profile.button;
+  const anchor = boardData.headers[profile.anchor];
+  const toRow = (x) => snap(profile.firstRow + (x - anchor.firstX) / PITCH);
+  const toColumn = (y) => snap(COLUMNS[profile.anchorColumn] + (y - anchor.y) / PITCH);
 
-  const feather = {
-    breadboard: FEATHER.breadboard,
+  const board = {
+    breadboard: profile.breadboard,
     top: toRow(0),
-    bottom: toRow(board.outline.length),
+    bottom: toRow(boardData.outline.length),
     left: toColumn(0),
-    right: toColumn(board.outline.width),
+    right: toColumn(boardData.outline.width),
     pins: [],
   };
-  for (const [header, data] of Object.entries(board.headers)) {
+  for (const [header, data] of Object.entries(boardData.headers)) {
     const column = columnAt(toColumn(data.y));
     if (!column) errors.push(`the board's ${header} pin row does not land on a column of holes`);
     data.pins.forEach((pin, index) => {
-      feather.pins.push({ ...pin, header, hole: { breadboard: feather.breadboard, row: toRow(data.firstX + index * PITCH), column } });
+      board.pins.push({ ...pin, header, hole: { breadboard: board.breadboard, row: toRow(data.firstX + index * PITCH), column } });
     });
   }
 
-  // The free hole beside a pin, on the side away from the board.
+  // The free hole beside a pin, on the side away from the board. A board too wide for one
+  // breadboard covers it.
   const besidePin = (pin) => ({ ...pin.hole, column: side(pin.hole.column) === "left" ? "a" : "j" });
+  for (const header of Object.keys(boardData.headers)) {
+    const pin = board.pins.find((p) => p.header === header && p.hole.column);
+    if (!pin) continue;
+    const hole = besidePin(pin);
+    if (hole.column === pin.hole.column || (x(hole) > board.left && x(hole) < board.right)) errors.push(`the board leaves no free hole beside its ${header} pin row`);
+  }
 
-  const free = [slots(0.5), slots(feather.bottom + GAP_MM / PITCH)];
+  const free = [slots(0.5, shape), slots(board.bottom + GAP_MM / PITCH, shape)];
   const buttons = [];
   const wires = [];
   for (const button of keymap.buttons) {
-    const pin = feather.pins.find((p) => p.signal === button.label);
+    const pin = board.pins.find((p) => p.signal === button.label);
     if (!pin) {
       errors.push(`${button.name}: the board has no pin labelled ${button.label}`);
       continue;
     }
-    const breadboard = BUTTONS_FOR_HEADER[pin.header];
+    const breadboard = profile.buttonsForHeader[pin.header];
     const row = free[breadboard].shift();
     if (row === undefined) {
       errors.push(`${button.name}: no room left on ${name(breadboard)}`);
       continue;
     }
     const legs = [];
-    for (const legRow of [row, row + BUTTON.legRows]) {
-      for (const column of BUTTON.legColumns) legs.push({ breadboard, row: legRow, column });
+    for (const legRow of [row, row + shape.legRows]) {
+      for (const column of shape.legColumns) legs.push({ breadboard, row: legRow, column });
     }
     const placed = { id: button.id, name: button.name, label: button.label, printed: pin.printed, gpio: button.pin, breadboard, row, legs };
     buttons.push(placed);
-    wires.push({ kind: "pin", button: button.id, from: besidePin(pin), to: { breadboard, row, column: BUTTON.pinColumn } });
-    const groundRow = row + BUTTON.legRows;
-    wires.push({ kind: "ground", button: button.id, from: { breadboard, row: groundRow, column: BUTTON.groundColumn }, to: { breadboard, row: groundRow, rail: "left-ground" } });
+    wires.push({ kind: "pin", button: button.id, from: besidePin(pin), to: { breadboard, row, column: shape.pinColumn } });
+    const groundRow = row + shape.legRows;
+    wires.push({ kind: "ground", button: button.id, from: { breadboard, row: groundRow, column: shape.groundColumn }, to: { breadboard, row: groundRow, rail: "left-ground" } });
   }
 
-  const ground = feather.pins.find((p) => p.signal === "GND");
+  const ground = board.pins.find((p) => p.signal === "GND");
   if (ground) {
     const hole = besidePin(ground);
     wires.push({ kind: "board-ground", from: hole, to: { breadboard: hole.breadboard, row: hole.row, rail: side(hole.column) === "left" ? "left-ground" : "right-ground" } });
   } else {
     errors.push("the board has no GND pin");
   }
-  wires.push({ kind: "link", from: { breadboard: FEATHER.breadboard, row: LINK_ROW, rail: "left-ground" }, to: { breadboard: 1 - FEATHER.breadboard, row: LINK_ROW, rail: "left-ground" } });
+  wires.push({ kind: "link", from: { breadboard: profile.breadboard, row: LINK_ROW, rail: "left-ground" }, to: { breadboard: 1 - profile.breadboard, row: LINK_ROW, rail: "left-ground" } });
 
-  return { feather, buttons, wires, errors };
+  return { profile, board, buttons, wires, errors };
 }
 
 // ---- Checks ----
@@ -133,21 +174,22 @@ export function wireLengthMm(wire) {
 }
 
 function bodies(layout) {
-  const half = BUTTON.sizeMm / 2 / PITCH;
-  const centreX = (COLUMNS[BUTTON.legColumns[0]] + COLUMNS[BUTTON.legColumns[1]]) / 2;
+  const shape = layout.profile.button;
+  const half = shape.sizeMm / 2 / PITCH;
+  const centreX = (COLUMNS[shape.legColumns[0]] + COLUMNS[shape.legColumns[1]]) / 2;
   const out = layout.buttons.map((b) => {
-    const centreY = b.row + BUTTON.legRows / 2;
+    const centreY = b.row + shape.legRows / 2;
     return { name: b.name, breadboard: b.breadboard, left: centreX - half, right: centreX + half, top: centreY - half, bottom: centreY + half };
   });
-  const f = layout.feather;
+  const f = layout.board;
   out.push({ name: "the board", breadboard: f.breadboard, left: f.left, right: f.right, top: f.top, bottom: f.bottom });
   return out;
 }
 
 // Joins inside a button for one way round: legs across the gap joined ("across"), or legs
 // along the rows joined ("along"). Pressing joins the other pair.
-function buttonJoins(button, way, pressed) {
-  const [top, bottom] = [button.row, button.row + BUTTON.legRows];
+function buttonJoins(button, way, pressed, legRows) {
+  const [top, bottom] = [button.row, button.row + legRows];
   const at = (row, s) => `${button.breadboard}:${row}:${s}`;
   const across = [[at(top, "left"), at(top, "right")], [at(bottom, "left"), at(bottom, "right")]];
   const along = [[at(top, "left"), at(bottom, "left")], [at(top, "right"), at(bottom, "right")]];
@@ -168,8 +210,11 @@ function signalsByNet(layout, joins) {
   };
   for (const wire of layout.wires) join(node(wire.from), node(wire.to));
   for (const [a, b] of joins) join(a, b);
+  // The board joins its own GND pins.
+  const grounds = layout.board.pins.filter((p) => p.signal === "GND" && p.hole.column);
+  for (const pin of grounds.slice(1)) join(node(grounds[0].hole), node(pin.hole));
   const nets = new Map();
-  for (const pin of layout.feather.pins) {
+  for (const pin of layout.board.pins) {
     if (!pin.hole.column) continue;
     const root = find(node(pin.hole));
     if (!nets.has(root)) nets.set(root, new Set());
@@ -180,7 +225,8 @@ function signalsByNet(layout, joins) {
 
 export function checkBreadboard(layout, keymap) {
   const errors = [...layout.errors];
-  const f = layout.feather;
+  const f = layout.board;
+  const legRows = layout.profile.button.legRows;
 
   // Every hole is real, used once, and not under the board.
   const used = new Map();
@@ -230,12 +276,12 @@ export function checkBreadboard(layout, keymap) {
   // The circuit, with every button turned each way round: released, no two pins are
   // joined; pressed, a button joins its own pin to GND and nothing else.
   for (const way of ["across", "along"]) {
-    const released = layout.buttons.flatMap((b) => buttonJoins(b, way, false));
+    const released = layout.buttons.flatMap((b) => buttonJoins(b, way, false, legRows));
     for (const signals of signalsByNet(layout, released).nets.values()) {
       if (signals.size > 1) errors.push(`with the buttons turned ${way} the gap and none pressed, ${[...signals].join(" and ")} are joined`);
     }
     for (const b of layout.buttons) {
-      const { find, nets } = signalsByNet(layout, [...released, ...buttonJoins(b, way, true)]);
+      const { find, nets } = signalsByNet(layout, [...released, ...buttonJoins(b, way, true, legRows)]);
       const pin = f.pins.find((p) => p.signal === b.label);
       const signals = pin?.hole.column ? [...(nets.get(find(node(pin.hole))) ?? [])].sort() : [];
       const expected = [b.label, "GND"].sort();
@@ -293,14 +339,14 @@ function drawRowNumbers(index) {
   return out;
 }
 
-function drawFeather(f) {
+function drawBoard(f, profile) {
   const out = [];
   const left = px(f.breadboard, f.left);
   const right = px(f.breadboard, f.right);
   out.push(`<rect x="${left}" y="${py(f.top)}" width="${r1(right - left)}" height="${r1(py(f.bottom) - py(f.top))}" rx="${U}" fill="#1e3a5f" stroke="#0f172a"/>`);
-  out.push(`<text x="${r1((left + right) / 2)}" y="${r1(py(f.top) + 14)}" class="board-small">USB-C</text>`);
+  out.push(`<text x="${r1((left + right) / 2)}" y="${r1(py(f.top) + 14)}" class="board-small">${profile.usb}</text>`);
   const midY = r1((py(f.top) + py(f.bottom)) / 2);
-  out.push(`<text x="${r1((left + right) / 2)}" y="${midY}" transform="rotate(-90 ${r1((left + right) / 2)} ${midY})" class="board-name">Feather ESP32-S3</text>`);
+  out.push(`<text x="${r1((left + right) / 2)}" y="${midY}" transform="rotate(-90 ${r1((left + right) / 2)} ${midY})" class="board-name">${profile.name}</text>`);
   for (const pin of f.pins) {
     const [cx, cy] = at(pin.hole);
     out.push(`<rect x="${r1(cx - 4)}" y="${r1(cy - 4)}" width="8" height="8" rx="1" fill="#c8a951"/>`);
@@ -310,17 +356,21 @@ function drawFeather(f) {
   return out;
 }
 
-function drawButton(b) {
-  const half = (BUTTON.sizeMm / 2 / PITCH) * U;
-  const cx = r1((px(b.breadboard, COLUMNS[BUTTON.legColumns[0]]) + px(b.breadboard, COLUMNS[BUTTON.legColumns[1]])) / 2);
-  const cy = py(b.row + BUTTON.legRows / 2);
+// A button too small to hold its name has the name to its left, beside its first row.
+const SMALL_MM = 10;
+
+function drawButton(b, shape) {
+  const half = (shape.sizeMm / 2 / PITCH) * U;
+  const cx = r1((px(b.breadboard, COLUMNS[shape.legColumns[0]]) + px(b.breadboard, COLUMNS[shape.legColumns[1]])) / 2);
+  const cy = py(b.row + shape.legRows / 2);
   const out = [`<rect x="${r1(cx - half)}" y="${r1(cy - half)}" width="${r1(half * 2)}" height="${r1(half * 2)}" rx="3" fill="#374151"/>`];
-  out.push(`<circle cx="${cx}" cy="${cy}" r="${r1(U * 1.3)}" fill="#1f2937" stroke="#9ca3af"/>`);
+  out.push(`<circle cx="${cx}" cy="${cy}" r="${r1(Math.min(U * 1.3, half * 0.65))}" fill="#1f2937" stroke="#9ca3af"/>`);
   for (const leg of b.legs) {
     const [lx, ly] = at(leg);
     out.push(`<rect x="${r1(lx - 3)}" y="${r1(ly - 3)}" width="6" height="6" fill="#9ca3af"/>`);
   }
-  out.push(`<text x="${cx}" y="${r1(cy + half - 6)}" class="button">${esc(b.name)}</text>`);
+  if (shape.sizeMm >= SMALL_MM) out.push(`<text x="${cx}" y="${r1(cy + half - 6)}" class="button">${esc(b.name)}</text>`);
+  else out.push(`<text x="${r1(cx - half - 4)}" y="${r1(py(b.row + 0.5) + 3)}" class="button-side">${esc(b.name)}</text>`);
   return out;
 }
 
@@ -350,19 +400,19 @@ export function breadboardSvg(layout) {
   const height = r1(legendY + 26);
   const out = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">`,
-    `<title id="title">quickCast remote on two breadboards</title>`,
-    `<desc id="desc">Generated from config/keymap.json by tools/hardware.mjs. The board sits on breadboard 2. Each of the 15 buttons crosses the middle gap of a breadboard, with a coloured wire to its pin on the board and a black wire to the ground rail.</desc>`,
+    `<title id="title">${layout.profile.title}</title>`,
+    `<desc id="desc">Generated from ${layout.profile.sources} by tools/hardware.mjs. The board sits on breadboard 2. Each of the 15 buttons crosses the middle gap of a breadboard, with a coloured wire to its pin on the board and a black wire to the ground rail.</desc>`,
     "<defs>",
   ];
   for (const index of [0, 1]) {
     out.push(`<pattern id="holes-${index}" x="${r1(px(index, 0) - U / 2)}" y="${r1(py(1) - U / 2)}" width="${U}" height="${U}" patternUnits="userSpaceOnUse"><rect x="5" y="5" width="4" height="4" rx="1" fill="#94a3b8"/></pattern>`);
   }
   out.push("</defs>");
-  out.push("<style>text{font-family:'Segoe UI',Helvetica,Arial,sans-serif;fill:#1f2328}.title{font-size:14px;font-weight:600;text-anchor:middle}.label{font-size:8px;fill:#64748b;text-anchor:middle}.row{stroke:#f1f5f9;stroke-width:3px;paint-order:stroke}.rail{font-size:10px;font-weight:600;fill:#475569;text-anchor:middle}.pin{font-size:8px;fill:#f0f2f3}.board-name{font-size:12px;fill:#f0f2f3;text-anchor:middle}.board-small{font-size:8px;fill:#f0f2f3;text-anchor:middle}.button{font-size:9px;fill:#f0f2f3;text-anchor:middle}.legend{font-size:11px}</style>");
+  out.push(`<style>text{font-family:'Segoe UI',Helvetica,Arial,sans-serif;fill:#1f2328}.title{font-size:14px;font-weight:600;text-anchor:middle}.label{font-size:8px;fill:#64748b;text-anchor:middle}.row{stroke:#f1f5f9;stroke-width:3px;paint-order:stroke}.rail{font-size:10px;font-weight:600;fill:#475569;text-anchor:middle}.pin{font-size:8px;fill:#f0f2f3}.board-name{font-size:12px;fill:#f0f2f3;text-anchor:middle}.board-small{font-size:8px;fill:#f0f2f3;text-anchor:middle}.button{font-size:9px;fill:#f0f2f3;text-anchor:middle}.legend{font-size:11px}${layout.profile.button.sizeMm < SMALL_MM ? ".button-side{font-size:9px;font-weight:600;text-anchor:end;stroke:#f1f5f9;stroke-width:3px;paint-order:stroke}" : ""}</style>`);
   out.push(`<rect width="${width}" height="${height}" fill="#ffffff"/>`);
   for (const index of [0, 1]) out.push(...drawBreadboard(index));
-  out.push(...drawFeather(layout.feather));
-  for (const b of layout.buttons) out.push(...drawButton(b));
+  out.push(...drawBoard(layout.board, layout.profile));
+  for (const b of layout.buttons) out.push(...drawButton(b, layout.profile.button));
   let colour = 0;
   let bow = 0;
   for (const wire of layout.wires) {
@@ -382,11 +432,12 @@ export function breadboardSvg(layout) {
 // ---- Generated parts of hardware/breadboard.md ----
 
 const inOrder = (layout) => [...layout.buttons].sort((a, b) => a.breadboard - b.breadboard || a.row - b.row);
-const rowsText = (b) => `rows ${b.row} and ${b.row + BUTTON.legRows}`;
+const rowsText = (b, legRows) => `rows ${b.row} and ${b.row + legRows}`;
 const holeText = (hole, breadboard) => `${hole.breadboard === breadboard ? "" : `${name(hole.breadboard)}, `}row ${hole.row}, \`${hole.column}\``;
 
 export function placementTable(layout) {
-  const f = layout.feather;
+  const f = layout.board;
+  const { button, rowNames, usb } = layout.profile;
   const pinRows = (header) => {
     const rows = f.pins.filter((p) => p.header === header).map((p) => p.hole.row);
     return `${Math.min(...rows)} to ${Math.max(...rows)}`;
@@ -395,10 +446,10 @@ export function placementTable(layout) {
   const lines = [
     "| Part | Where | Holes |",
     "| --- | --- | --- |",
-    `| The board, USB-C end towards row 1 | ${name(f.breadboard)} | 16-pin row in \`${column("long")}\`, rows ${pinRows("long")}. 12-pin row in \`${column("short")}\`, rows ${pinRows("short")} |`,
+    `| The board, ${usb} end towards row 1 | ${name(f.breadboard)} | ${Object.keys(rowNames).map((header) => `${rowNames[header]} in \`${column(header)}\`, rows ${pinRows(header)}`).join(". ")} |`,
   ];
   for (const b of inOrder(layout)) {
-    lines.push(`| ${b.name} button | ${name(b.breadboard)}, ${rowsText(b)} | \`${BUTTON.legColumns[0]}\` and \`${BUTTON.legColumns[1]}\`, across the middle gap |`);
+    lines.push(`| ${b.name} button | ${name(b.breadboard)}, ${rowsText(b, button.legRows)} | \`${button.legColumns[0]}\` and \`${button.legColumns[1]}\`, across the middle gap |`);
   }
   return lines.join("\n");
 }
@@ -427,4 +478,11 @@ export function wireTable(layout) {
 export const BREADBOARD_GENERATED = {
   "breadboard-placement": (keymap, board) => placementTable(breadboardLayout(keymap, board)),
   "breadboard-wires": (keymap, board) => wireTable(breadboardLayout(keymap, board)),
+};
+
+// The dev board's tables take the key map with the dev board's pins in it, from
+// devBoardKeymap() in hardware.mjs.
+export const DEV_BREADBOARD_GENERATED = {
+  "breadboard-placement": (keymap, board) => placementTable(breadboardLayout(keymap, board, DEV_BOARD_LAYOUT)),
+  "breadboard-wires": (keymap, board) => wireTable(breadboardLayout(keymap, board, DEV_BOARD_LAYOUT)),
 };

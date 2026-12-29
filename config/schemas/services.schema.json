@@ -1,0 +1,90 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast streaming services",
+  "description": "The streaming services quickCast knows, and the keys their players document. A key goes in only with the address of the service's own help page and the date it was read. Sites with no entry, and actions a service lists no key for, use the general keys.",
+  "definitions": {
+    "videoAction": {
+      "description": "The video actions, the same for every service.",
+      "type": "string",
+      "enum": ["playPause", "jumpBack", "jumpForward", "volumeUp", "volumeDown", "fullScreen", "exitFullScreen", "nextEpisode", "previousEpisode"]
+    },
+    "host": {
+      "description": "A site name in lower case, without a port.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$"
+    },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "documentedKey": {
+      "description": "A key the service's help page gives for an action.",
+      "type": "object",
+      "properties": {
+        "send": { "$ref": "actions.schema.json#/definitions/keyName" },
+        "modifiers": { "$ref": "actions.schema.json#/definitions/modifiers" },
+        "source": { "description": "The address of the service's help page that lists the key.", "type": "string", "pattern": "^https://\\S+$" },
+        "read": { "description": "The day the help page was read.", "$ref": "#/definitions/date" },
+        "note": { "description": "A condition or detail the help page gives with the key.", "type": "string", "minLength": 1, "maxLength": 120 }
+      },
+      "required": ["send", "source", "read"],
+      "additionalProperties": false
+    },
+    "generalKey": {
+      "description": "A key used by many players, not confirmed for any service.",
+      "type": "object",
+      "properties": {
+        "send": { "$ref": "actions.schema.json#/definitions/keyName" },
+        "modifiers": { "$ref": "actions.schema.json#/definitions/modifiers" }
+      },
+      "required": ["send"],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "general": {
+      "description": "Keys for sites with no entry, and for actions a service lists no key for. An action missing here has no key: full screen then uses F11, and the episode actions do nothing.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/definitions/videoAction" },
+      "additionalProperties": { "$ref": "#/definitions/generalKey" }
+    },
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "hosts": {
+            "description": "The site names that belong to the service.",
+            "type": "array",
+            "items": { "$ref": "#/definitions/host" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "home": { "description": "The address of the service's home page.", "type": "string", "pattern": "^https?://\\S+$" },
+          "video": {
+            "description": "Address beginnings that mean a video is on the page.",
+            "type": "array",
+            "items": { "type": "string", "pattern": "^https?://[^/?#]+/\\S*$" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "videoSource": {
+            "description": "A page of the service that shows its video address, when the beginning did not come from quickCast's own use.",
+            "type": "string",
+            "pattern": "^https://\\S+$"
+          },
+          "keys": {
+            "type": "object",
+            "propertyNames": { "$ref": "#/definitions/videoAction" },
+            "additionalProperties": { "$ref": "#/definitions/documentedKey" }
+          }
+        },
+        "required": ["id", "name", "hosts", "home", "video", "keys"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["general", "services"],
+  "additionalProperties": false
+}

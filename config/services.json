@@ -1,0 +1,48 @@
+{
+  "$schema": "./schemas/services.schema.json",
+  "general": {
+    "playPause": { "send": "Space" },
+    "jumpBack": { "send": "Left" },
+    "jumpForward": { "send": "Right" },
+    "volumeUp": { "send": "Up" },
+    "volumeDown": { "send": "Down" },
+    "exitFullScreen": { "send": "Escape" }
+  },
+  "services": [
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "hosts": ["www.netflix.com"],
+      "home": "https://www.netflix.com/browse",
+      "video": ["https://www.netflix.com/watch/"],
+      "keys": {
+        "playPause": { "send": "Space", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28" },
+        "jumpBack": { "send": "Left", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28", "note": "10 seconds" },
+        "jumpForward": { "send": "Right", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28", "note": "10 seconds" },
+        "volumeUp": { "send": "Up", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28" },
+        "volumeDown": { "send": "Down", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28" },
+        "fullScreen": { "send": "f", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28" },
+        "exitFullScreen": { "send": "Escape", "source": "https://help.netflix.com/en/node/24855", "read": "2026-12-28" }
+      }
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "hosts": ["www.youtube.com"],
+      "home": "https://www.youtube.com/",
+      "video": ["https://www.youtube.com/watch?"],
+      "videoSource": "https://support.google.com/youtube/answer/57741",
+      "keys": {
+        "playPause": { "send": "k", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28" },
+        "jumpBack": { "send": "j", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28", "note": "10 seconds" },
+        "jumpForward": { "send": "l", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28", "note": "10 seconds" },
+        "volumeUp": { "send": "Up", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28", "note": "on the seek bar" },
+        "volumeDown": { "send": "Down", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28", "note": "on the seek bar" },
+        "fullScreen": { "send": "f", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28" },
+        "exitFullScreen": { "send": "Escape", "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28" },
+        "nextEpisode": { "send": "n", "modifiers": ["shift"], "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28", "note": "the next video in a playlist, or else the next suggested video" },
+        "previousEpisode": { "send": "p", "modifiers": ["shift"], "source": "https://support.google.com/youtube/answer/7631406", "read": "2026-12-28", "note": "only in a playlist" }
+      }
+    }
+  ]
+}

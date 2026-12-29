@@ -50,6 +50,9 @@ class Bridge {
             case "settingValue": return !IsObject(value) || value == Json.True || value == Json.False
             case "token": return !IsObject(value) && RegExMatch(value, "^[0-9a-f]{16}$")
             case "preset", "object": return value is Map
+            case "place": return Validate.InList(value, ButtonMap.PLACE_IDS)
+            case "buttonSlot": return Validate.InList(value, "press,hold")
+            case "action": return Validate.IsAction(value)
         }
         return false
     }

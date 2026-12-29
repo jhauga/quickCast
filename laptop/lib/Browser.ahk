@@ -23,8 +23,10 @@ class BrowserPage {
         if !Validate.IsHttpUrl(url)
             url := cached && cached.title == title ? cached.url : ""
         page := { title: title, url: url, at: A_TickCount }
-        if url != ""
+        if url != "" {
             BrowserPage.cache[hwnd] := page
+            Episodes.Seen(hwnd, url)
+        }
         return page
     }
 
@@ -112,6 +114,31 @@ class BrowserPage {
         return closed
     }
 
+    ; Puts text into the address bar of the browser window hwnd with UI Automation's
+    ; ValuePattern and presses Enter in that window only. The bar is looked for until
+    ; waitMs has passed: it comes back a moment after the window leaves full screen.
+    ; Returns {ok, why}.
+    static TypeAddress(hwnd, text, waitMs := 0) {
+        deadline := A_TickCount + waitMs
+        loop {
+            try {
+                bar := UIA.ElementFromHandle(hwnd).FindElement({ Type: "Edit", Name: "Address and search bar" })
+            } catch as e {
+                if A_TickCount >= deadline
+                    return { ok: false, why: "the browser's address bar could not be used: " e.Message }
+                Sleep(200)
+                continue
+            }
+            try {
+                bar.Value := text
+                ControlSend("{Enter}", , "ahk_id " hwnd)
+            } catch as e {
+                return { ok: false, why: "the browser's address bar could not be used: " e.Message }
+            }
+            return { ok: true, why: "" }
+        }
+    }
+
     ; Edge titles end with the profile name, then the browser name.
     static CleanTitle(title) {
         if RegExMatch(title, "^(.*?)\s+-\s+(?:[^-]+?\s+-\s+)?Microsoft\W*Edge$", &m)
@@ -121,12 +148,16 @@ class BrowserPage {
         return RegExReplace(title, "\s+and \d+ more pages?$")
     }
 
-    ; Runs every 2 seconds so the address is known before a video goes full screen.
+    ; Runs every 2 seconds so the address is known before a video goes full screen, and
+    ; keeps the Quick Streaming list up to date.
     static Track() {
         try {
-            if Opener.browser.exeName != "" && WinGetProcessName("A") = Opener.browser.exeName
-                BrowserPage.Read()
+            if Opener.browser.exeName != "" && WinGetProcessName("A") = Opener.browser.exeName {
+                hwnd := WinExist("A")
+                Streams.Seen(hwnd, BrowserPage.Read(hwnd))
+            }
         }
+        Streams.Sweep()
     }
 }
 
@@ -322,13 +353,9 @@ class Bookmarklet {
             Log.Write("bookmarklet: its badge is already on the page, so it was not run again")
             return { ok: true, why: "" }
         }
-        try {
-            bar := root.FindElement({ Type: "Edit", Name: "Address and search bar" })
-            bar.Value := loaded.text
-            ControlSend("{Enter}", , "ahk_id " hwnd)
-        } catch as e {
-            return { ok: false, why: "the browser's address bar could not be used: " e.Message }
-        }
+        typed := BrowserPage.TypeAddress(hwnd, loaded.text)
+        if !typed.ok
+            return typed
         Log.Write("bookmarklet: run on the page")
         if !filterBadge
             return { ok: true, why: "" }

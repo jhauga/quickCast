@@ -16,7 +16,8 @@ import { build } from "../tools/emulator.mjs";
 const compiler = findCompiler();
 const keymap = readJson(KEYMAP_PATH);
 const CODE = "123456";
-const hex = (n) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
+// As the link writes a usage: two hex digits, or four above 0xFF.
+const hex = (n) => `0x${n.toString(16).toUpperCase().padStart(n > 0xff ? 4 : 2, "0")}`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // A line of the key as the board prints it: "keyboard 0x6E" or "consumer 0xCD".

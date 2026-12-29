@@ -50,8 +50,8 @@ Push each button across the middle gap, with its legs in columns `d` and `g`, in
 | OK button | Breadboard 1, rows 22 and 24 | `d` and `g`, across the middle gap |
 | Back button | Breadboard 1, rows 27 and 29 | `d` and `g`, across the middle gap |
 | Mouse button | Breadboard 1, rows 32 and 34 | `d` and `g`, across the middle gap |
-| Volume up button | Breadboard 1, rows 37 and 39 | `d` and `g`, across the middle gap |
-| Volume down button | Breadboard 1, rows 42 and 44 | `d` and `g`, across the middle gap |
+| Close button | Breadboard 1, rows 37 and 39 | `d` and `g`, across the middle gap |
+| Minimize button | Breadboard 1, rows 42 and 44 | `d` and `g`, across the middle gap |
 | Home button | Breadboard 2, rows 23 and 25 | `d` and `g`, across the middle gap |
 | Bookmark button | Breadboard 2, rows 28 and 30 | `d` and `g`, across the middle gap |
 | Preset 1 button | Breadboard 2, rows 33 and 35 | `d` and `g`, across the middle gap |
@@ -76,8 +76,8 @@ Two more wires finish the job: one from the board's `GND` pin to the ground rail
 | OK | `A4` | Breadboard 2, row 11, `a` | Breadboard 1, row 22, `j` | Breadboard 1, row 24, `a` | Ground rail beside it |
 | Back | `A5` | Breadboard 2, row 12, `a` | Breadboard 1, row 27, `j` | Breadboard 1, row 29, `a` | Ground rail beside it |
 | Mouse | `SCK` | Breadboard 2, row 13, `a` | Breadboard 1, row 32, `j` | Breadboard 1, row 34, `a` | Ground rail beside it |
-| Volume up | `RX` | Breadboard 2, row 16, `a` | Breadboard 1, row 37, `j` | Breadboard 1, row 39, `a` | Ground rail beside it |
-| Volume down | `TX` | Breadboard 2, row 17, `a` | Breadboard 1, row 42, `j` | Breadboard 1, row 44, `a` | Ground rail beside it |
+| Close | `RX` | Breadboard 2, row 16, `a` | Breadboard 1, row 37, `j` | Breadboard 1, row 39, `a` | Ground rail beside it |
+| Minimize | `TX` | Breadboard 2, row 17, `a` | Breadboard 1, row 42, `j` | Breadboard 1, row 44, `a` | Ground rail beside it |
 | Home | `5` | Breadboard 2, row 16, `j` | Breadboard 2, row 23, `j` | Breadboard 2, row 25, `a` | Ground rail beside it |
 | Bookmark | `6` | Breadboard 2, row 15, `j` | Breadboard 2, row 28, `j` | Breadboard 2, row 30, `a` | Ground rail beside it |
 | Preset 1 | `9` | Breadboard 2, row 14, `j` | Breadboard 2, row 33, `j` | Breadboard 2, row 35, `a` | Ground rail beside it |

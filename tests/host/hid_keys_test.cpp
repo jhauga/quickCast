@@ -20,8 +20,9 @@ int main() {
       continue;
     }
     const bool media = kButtons[i].usagePage == quickcast::kPageConsumer;
-    if (keys[i].extended != media || keys[i].repeats == media) {
-      std::printf("%s: media keys are extended and sent once, keyboard keys repeat\n", kButtons[i].name);
+    const bool pause = kButtons[i].usagePage == quickcast::kPageKeyboard && kButtons[i].usage == 0x48;
+    if (keys[i].extended != media || keys[i].repeats != (!media && !pause)) {
+      std::printf("%s: media keys are extended and sent once, keyboard keys repeat except Pause\n", kButtons[i].name);
       ++failures;
     }
     for (uint8_t k = 0; k < i; ++k) {
@@ -39,6 +40,14 @@ int main() {
   }
   if (!hid::windowsKey(hid::kPageKeyboard, 0x73, key) || key.vk != 0x87 || std::strcmp(key.name, "F24") != 0) {
     std::printf("F24 is not VK_F24\n");
+    ++failures;
+  }
+  if (!hid::windowsKey(hid::kPageKeyboard, 0x48, key) || key.vk != 0x13 || key.extended || key.repeats || std::strcmp(key.name, "Pause") != 0) {
+    std::printf("Pause is not VK_PAUSE, sent once\n");
+    ++failures;
+  }
+  if (!hid::windowsKey(hid::kPageConsumer, 0x226, key) || key.vk != 0xA9 || !key.extended || std::strcmp(key.name, "Browser_Stop") != 0) {
+    std::printf("AC Stop is not VK_BROWSER_STOP\n");
     ++failures;
   }
   if (hid::windowsKey(hid::kPageKeyboard, 0x04, key) || hid::windowsKey(hid::kPageConsumer, 0x01, key)) {

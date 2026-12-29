@@ -26,6 +26,7 @@ Five buttons in the second pack are spares.
 | ESP32-S3 Feather, a second one | [Adafruit 5477](https://www.adafruit.com/product/5477) | 1 | $17.50 | In stock (29) | Only for the breadboards. It gets pin strips and stays there, so the board inside the remote never needs any |
 | Full-size breadboard, 830 holes | [Adafruit 239](https://www.adafruit.com/product/239) | 2 | $5.95 | In stock | For trying every button before anything goes into the case, as [breadboard.md](breadboard.md) shows |
 | Break-away pin strips, 36 pins, pack of 10 | [Adafruit 392](https://www.adafruit.com/product/392) | 1 | $4.95 | In stock | Only for the breadboards' board, and only if it arrives without pin strips |
+| ESP32 dev board with an ESP-WROOM-32 module, 30 pins | Many makers | 1 | Not checked | Not checked | In place of the second Feather, on the breadboards only, with small 6 mm buttons, as [breadboard-dev-board.md](breadboard-dev-board.md) shows. It does not fit the case and has no battery |
 
 ## Notes
 

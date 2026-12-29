@@ -80,8 +80,8 @@ jobs:
           key: platformio-${{ hashFiles('esp32/platformio.ini') }}
       - name: Install PlatformIO Core 6.2.0
         run: pip install "platformio==6.2.0"
-      - name: Build the remote and the first test
-        run: pio run -d esp32 -e remote -e first-test
+      - name: Build the remote, the first test and the remote for the ESP32 dev board
+        run: pio run -d esp32 -e remote -e first-test -e dev-board
 
   site:
     name: Website builds

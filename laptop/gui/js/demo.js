@@ -11,16 +11,78 @@ export const DEMO_BUTTONS = [
   { id: "right", name: "Right", key: "F16", press: "move.right" },
   { id: "ok", name: "OK", key: "F17", press: "select" },
   { id: "back", name: "Back", key: "F18", press: "back" },
-  { id: "home", name: "Home", key: "F19", press: "home", hold: "tv.disconnect" },
+  { id: "home", name: "Home", key: "F19", press: "home", hold: "session.end" },
   { id: "mouse", name: "Mouse", key: "F20", press: "mouse.toggle" },
   { id: "bookmark", name: "Bookmark", key: "F21", press: "bookmark.save" },
   { id: "preset1", name: "Preset 1", key: "F22", press: "preset.1" },
   { id: "preset2", name: "Preset 2", key: "F23", press: "preset.2" },
   { id: "preset3", name: "Preset 3", key: "F24", press: "preset.3" },
   { id: "playPause", name: "Play/Pause", key: "Media_Play_Pause", press: "media.playPause" },
-  { id: "volumeUp", name: "Volume up", key: "Volume_Up", press: "media.volumeUp" },
-  { id: "volumeDown", name: "Volume down", key: "Volume_Down", press: "media.volumeDown" },
+  { id: "close", name: "Close", key: "Browser_Stop", press: "window.close" },
+  { id: "minimize", name: "Minimize", key: "Pause", press: "window.minimize" },
 ];
+
+// A made-up paused video frame, drawn here, for the demo's Quick Streaming tile.
+export function demoPicture(title) {
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b2a6b"/><stop offset="1" stop-color="#0f3d5c"/></linearGradient></defs>' +
+    '<rect width="320" height="180" fill="url(#g)"/>' +
+    '<circle cx="250" cy="52" r="26" fill="#f4c56a" opacity="0.85"/>' +
+    '<path d="M0 150 L70 96 L120 132 L190 78 L320 160 L320 180 L0 180 Z" fill="#14233f"/>' +
+    `<text x="18" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#ffffff">${title}</text>` +
+    '<rect x="146" y="72" width="9" height="30" rx="2" fill="#ffffff" opacity="0.9"/><rect x="163" y="72" width="9" height="30" rx="2" fill="#ffffff" opacity="0.9"/>' +
+    '<rect x="18" y="164" width="284" height="4" rx="2" fill="#ffffff" opacity="0.35"/><rect x="18" y="164" width="112" height="4" rx="2" fill="#e8590c"/>' +
+    "</svg>";
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+// The buttons in config/programs.json's two blocks, as the Buttons screen shows them. A
+// test checks that this copy matches.
+export const DEMO_BLOCKS = {
+  video: {
+    up: { press: "video.fullScreen" },
+    down: { press: "video.exitFullScreen" },
+    left: { press: "video.jumpBack", hold: "video.previousEpisode" },
+    right: { press: "video.jumpForward", hold: "video.nextEpisode" },
+    ok: { press: "video.playPause" },
+    back: { press: "video.serviceHome" },
+  },
+  browser: {
+    up: { press: "keys:Up" },
+    down: { press: "keys:Down" },
+    left: { press: "keys:Shift + Tab" },
+    right: { press: "keys:Tab" },
+    ok: { press: "keys:Enter" },
+    back: { press: "browser.back" },
+  },
+};
+
+const PLACE_NAMES = { everywhere: "Everywhere", video: "Streaming video", browser: "Web browser" };
+
+// What each button does in each place, worked out as laptop/lib/Actions.ahk does: your
+// change for the place, the block, your change for everywhere, then the key map. Home's
+// press always opens quickCast, and a hold of "none" is no hold.
+export function demoPlaces(custom) {
+  return Object.keys(PLACE_NAMES).map((place) => ({
+    id: place,
+    name: PLACE_NAMES[place],
+    buttons: DEMO_BUTTONS.map((button) => {
+      const sources = [place !== "everywhere" && custom[place][button.id], place !== "everywhere" && DEMO_BLOCKS[place][button.id], custom.everywhere[button.id], button].filter(Boolean);
+      const pick = (slot) => sources.find((source) => source[slot] !== undefined)?.[slot] ?? "";
+      const hold = pick("hold");
+      return {
+        id: button.id,
+        press: button.press === "home" ? "home" : pick("press"),
+        hold: hold === "none" ? "" : hold,
+        changed: ["press", "hold"].filter((slot) => custom[place][button.id]?.[slot] !== undefined),
+      };
+    }),
+  }));
+}
+
+// An example change, so the screen shows a changed button.
+export const DEMO_CUSTOM = { everywhere: { bookmark: { hold: "window.restore" } }, video: {}, browser: {} };
 
 export function demoState() {
   return {
@@ -62,8 +124,13 @@ export function demoState() {
     ],
     buttons: DEMO_BUTTONS,
     programs: [
-      { id: "netflixVideo", name: "Netflix, video playing" },
+      { id: "streamingVideo", name: "Streaming video" },
       { id: "browser", name: "Web browser" },
+    ],
+    buttonPlaces: demoPlaces(DEMO_CUSTOM),
+    streams: [
+      { id: "w1001", service: "Example Video", title: "Example Show, Season 1, Episode 2", minimized: true, picture: true },
+      { id: "w1002", service: "Example Movies", title: "Example Movie", minimized: true, picture: false },
     ],
     problems: [],
   };
@@ -98,15 +165,20 @@ export function applyButton(app, button, kind, { sync = false } = {}) {
     case "home":
       return app.go("home");
     case "tv.disconnect":
+    case "session.end":
       app.state.tv = { ...app.state.tv, cast: false, cable: false };
       app.connect = { phase: "idle", detail: "" };
       app.render();
-      return app.toast("Disconnected from the TV");
+      return app.toast(route.action === "session.end" ? "Closed the web browser. Disconnected from the TV" : "Disconnected from the TV");
     case "mouse.toggle":
       app.state.mouseMode = !app.state.mouseMode;
       return app.render();
     case "bookmark.save":
       return app.toast("Bookmark saves the page open in your web browser");
+    case "window.minimize":
+      return app.windowButton("minimize");
+    case "window.close":
+      return app.windowButton("close");
     case "preset.1":
     case "preset.2":
     case "preset.3":
@@ -121,6 +193,7 @@ export class DemoHost {
   constructor() {
     this.app = null;
     this.data = demoState();
+    this.custom = structuredClone(DEMO_CUSTOM);
     this.holds = new Map();
   }
 
@@ -130,6 +203,9 @@ export class DemoHost {
 
   push() {
     this.app.receive(structuredClone(this.data));
+    for (const stream of this.data.streams) {
+      if (stream.picture) this.app.receive({ type: "streamPicture", id: stream.id, picture: demoPicture("Example Show") });
+    }
   }
 
   later(fn, ms) {
@@ -197,6 +273,27 @@ export class DemoHost {
         return app.toast("Disconnected from the TV");
       case "showDesktop":
         return app.toast("quickCast would hide now and keep waiting");
+      case "saveButton": {
+        const changed = (this.custom[message.place][message.button] ??= {});
+        changed[message.slot] = message.action;
+        this.data.buttonPlaces = demoPlaces(this.custom);
+        return this.push();
+      }
+      case "restoreButton":
+        delete this.custom[message.place][message.button];
+        this.data.buttonPlaces = demoPlaces(this.custom);
+        return this.push();
+      case "restoreButtons":
+        this.custom = { everywhere: {}, video: {}, browser: {} };
+        this.data.buttonPlaces = demoPlaces(this.custom);
+        this.push();
+        return app.toast("Every button is as it came");
+      case "openStream":
+        return app.toast("The window would come back, full screen and paused");
+      case "closeStream":
+        this.data.streams = this.data.streams.filter((s) => s.id !== message.id);
+        this.push();
+        return app.toast("The window would close");
       case "testButton":
         return this.button(message.button, message.phase);
       default:

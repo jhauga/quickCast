@@ -7,7 +7,7 @@
 
 ; The keys the remote can send, from config/keymap.json.
 KEYS := ["F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22", "F23", "F24",
-    "Media_Play_Pause", "Volume_Up", "Volume_Down", "Volume_Mute"]
+    "Media_Play_Pause", "Volume_Up", "Volume_Down", "Volume_Mute", "Pause", "Browser_Stop"]
 
 g := Gui("+AlwaysOnTop +Resize", "quickCast key viewer")
 g.SetFont("s11", "Segoe UI")

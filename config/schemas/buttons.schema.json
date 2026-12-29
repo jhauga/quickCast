@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "quickCast buttons you changed",
+  "description": "What you changed on the Buttons screen, for each place. A button not listed in a place does what keymap.json and programs.json say. In a streaming video or the web browser, a change for that place comes first, then the block in programs.json, then a change for everywhere, then keymap.json. Home's press cannot be changed, so Home always opens quickCast.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" },
+    "places": {
+      "type": "object",
+      "properties": {
+        "everywhere": { "$ref": "#/definitions/place" },
+        "video": { "$ref": "#/definitions/place" },
+        "browser": { "$ref": "#/definitions/place" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["places"],
+  "additionalProperties": false,
+  "definitions": {
+    "place": {
+      "description": "Changed buttons, by the id in keymap.json.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][A-Za-z0-9]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "press": { "$ref": "actions.schema.json#/definitions/action" },
+          "hold": { "description": "\"none\" takes the hold away, so the button acts at once again.", "$ref": "actions.schema.json#/definitions/action" },
+          "holdMs": { "$ref": "actions.schema.json#/definitions/holdMs" }
+        },
+        "minProperties": 1,
+        "additionalProperties": false
+      }
+    }
+  }
+}

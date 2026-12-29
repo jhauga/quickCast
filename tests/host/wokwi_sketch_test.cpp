@@ -431,12 +431,10 @@ static void tourOfEveryScreen() {
 
   step = markNow();
   tap(B_UP);
-  tap(B_VOL_UP);
-  check(linesSaying(step, "  [laptop] volume up") == 2 && sawText(step, "Vol 7") && sawText(step, "Vol 8"), "tour: Up and Volume up raise the volume");
+  check(linesSaying(step, "  [laptop] volume up") == 1 && sawText(step, "Vol 7"), "tour: Up raises the player's volume");
   step = markNow();
   tap(B_DOWN);
-  tap(B_VOL_DOWN);
-  check(linesSaying(step, "  [laptop] volume down") == 2 && sawText(step, "Vol 6"), "tour: Down and Volume down lower it");
+  check(linesSaying(step, "  [laptop] volume down") == 1 && sawText(step, "Vol 6"), "tour: Down lowers it");
 
   step = markNow();
   tap(B_BOOKMARK);
@@ -454,7 +452,11 @@ static void tourOfEveryScreen() {
   tap(B_DOWN);
   tap(B_OK);
   check(sawLine(step, "  [laptop] open the bookmarked page") && sawText(step, "00:03/42:00"), "tour: OK on a bookmark opens the video at that place");
-  tap(B_BACK);
+  step = markNow();
+  tap(B_MINIMIZE);
+  check(sawLine(step, "  [laptop] pause the video") && sawLine(step, "  [laptop] minimize the window, show quickCast Home")
+            && sawText(step, "Minimized, paused") && sawText(step, "Disconnect"),
+        "tour: Minimize pauses the playing video, then shows the tiles");
 
   step = markNow();
   tap(B_RIGHT);
@@ -508,10 +510,12 @@ static void tourOfEveryScreen() {
   check(clicks.size() == 2 && clicks[0].x == 1 && clicks[0].y == 47 && clicks[1].x == 295 && clicks[1].y == 191, "tour: the pointer stops at the top left and bottom right corners");
 
   step = markNow();
-  tap(B_VOL_UP);
+  tap(B_CLOSE);
   tap(B_PLAY);
   tap(B_BOOKMARK);
-  check(sawText(step, "Volume 7 of 10") && sawText(step, "Nothing is playing") && sawText(step, "Open a video first"), "tour: in mouse mode the bottom line answers the other buttons");
+  check(sawText(step, "For other windows only") && sawText(step, "Nothing is playing") && sawText(step, "Open a video first")
+            && linesWith(step, "close the window") == 0,
+        "tour: in mouse mode the bottom line answers the other buttons, and Close leaves quickCast alone");
   step = markNow();
   tap(B_BACK);
   check(sawLine(step, "  [laptop] mouse mode off") && sawText(step, "Netflix"), "tour: Back leaves mouse mode for the tiles");
@@ -537,6 +541,26 @@ static void tourOfEveryScreen() {
   step = markNow();
   tap(B_UP);
   check(sawLine(step, "[remote] woken by Up") && sawText(step, "awake") && pulsesSince(step).size() == 1, "tour: Up wakes the remote");
+}
+
+// Close on the pretend video closes it and shows the tiles. Minimize on a paused video
+// does not say it paused it.
+static void closeAndMinimizeTheVideo() {
+  Mark step = markNow();
+  tap(B_PRESET2);
+  runFor(4000);
+  check(sawText(step, "Playing"), "Preset 2 ends in a playing video");
+  step = markNow();
+  tap(B_CLOSE);
+  check(sawLine(step, "  [laptop] close the window, show quickCast Home") && sawText(step, "Closed the window") && sawText(step, "Disconnect"),
+        "Close on the video closes it and shows the tiles");
+  step = markNow();
+  tap(B_PRESET2);
+  runFor(4000);
+  tap(B_PLAY);
+  tap(B_MINIMIZE);
+  check(linesWith(step, "pause the video") == 0 && sawText(step, "Minimized") && !sawText(step, "Minimized, paused"),
+        "Minimize on a paused video minimizes it without a pause");
 }
 
 // Choosing the Disconnect tile goes dark the same way as holding Home.
@@ -612,6 +636,7 @@ int main() {
   holdHomeWhileDark();
   pressesCannotStopTheScreen();
   tourOfEveryScreen();
+  closeAndMinimizeTheVideo();
   disconnectTileGoesDark();
   asleepThenHome();
   everyDrawFits();

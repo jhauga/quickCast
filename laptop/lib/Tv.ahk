@@ -9,6 +9,7 @@ class Tv {
     static pendingName := ""
     static busy := false
     static cancel := false
+    static outcome := ""        ; of the last Disconnect: none, done or failed
 
     static Poll() => Tv.Update(Os.DisplayState())
 
@@ -160,11 +161,15 @@ class Tv {
 
     static EnsureConnected(timeoutMs) => Tv.IsConnected() || Tv.Connect()
 
-    ; Hold Home or the Disconnect tile: stop showing on the TV, then wait quietly.
-    static Disconnect(timeoutMs := 15000) {
+    ; The Disconnect tile, the disconnectTv step, and the end of a session: stop showing
+    ; on the TV, then wait quietly. outcome is none, done or failed. With announce
+    ; false, no note is shown, so the caller can show one of its own.
+    static Disconnect(timeoutMs := 15000, announce := true) {
         st := Os.DisplayState()
         if !st.cast && !st.cable {
-            Note("No TV is connected")
+            Tv.outcome := "none"
+            if announce
+                Note("No TV is connected")
             Tv.SetPhase("idle")
             return true
         }
@@ -179,11 +184,14 @@ class Tv {
         }
         Tv.Update(Os.DisplayState())
         if !ok {
+            Tv.outcome := "failed"
             Tv.SetPhase("failed", "The TV is still connected. Press Windows key + K and choose Disconnect.")
             return false
         }
+        Tv.outcome := "done"
         Tv.SetPhase("idle")
-        Note("Disconnected from the TV")
+        if announce
+            Note("Disconnected from the TV")
         Screen.Hide()
         return true
     }
