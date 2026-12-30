@@ -147,6 +147,10 @@ Build the remote uses this guide before any soldering, and the breadboard guide 
 
 Developers: the pinned versions, the command-line install and the program's layout are in [the firmware guide](esp32/README.md).
 
+## Compatible ESP32 boards
+
+This guide's commands are for the Adafruit ESP32-S3 Feather, product 5477. [Compatible ESP32 boards](compatible-esp32-boards.md) says which program another board takes, and what to change for it.
+
 ## If something goes wrong
 
 | What you see | What to do |

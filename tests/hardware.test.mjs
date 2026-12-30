@@ -30,6 +30,7 @@ import {
   checkBreadboard,
   wireLengthMm,
 } from "../tools/lib/breadboard.mjs";
+import { HALF_HOLE, checkMockup, checkPicture, loadArt, mockupPath, mockupScene, mockupSvg, readHoles } from "../tools/lib/mockup.mjs";
 import { checkAll } from "../tools/hardware.mjs";
 import { check as checkCase, checkPrintFiles, openEdges } from "../tools/case.mjs";
 import { withTempDir, writeJson } from "./helpers.mjs";
@@ -368,7 +369,35 @@ describe("ESP32 dev board", () => {
     assert.equal(layout.buttons.length, 15);
     assert.deepEqual(checkBreadboard(layout, k), []);
     assert.ok(layout.wires.every((w) => wireLengthMm(w) <= MAX_WIRE_MM));
-    assert.deepEqual(layout.buttons.filter((b) => b.breadboard === 0).map((b) => b.id), ["up", "down", "left", "right", "ok", "back", "home"]);
+    assert.deepEqual(layout.buttons.filter((b) => b.breadboard === 0).map((b) => b.id), ["mouse", "bookmark", "preset1", "preset2", "preset3", "playPause", "close", "minimize"]);
+  });
+
+  // ELEGOO's wiki drawing esp32_devkit_pinout.png, the board file's rowSides source, shows
+  // the board from above with its USB socket at the bottom: VIN bottom left, 3V3 bottom
+  // right. Turned so the USB end is towards row 1, the 3V3 row is on the left.
+  it("has its 3V3 row left of its VIN row with the USB end towards row 1", () => {
+    const { layout, board: d } = fresh();
+    assert.match(d.sources.rowSides, /esp32_devkit_pinout\.png/);
+    const hole = (signal) => layout.board.pins.find((p) => p.signal === signal).hole;
+    assert.ok(layout.board.top < hole("3V3").row && hole("3V3").row < hole("D23").row, "the USB end is towards row 1");
+    assert.deepEqual([hole("3V3"), hole("VIN")].map((h) => `${h.row}${h.column}`), ["5b", "5i"]);
+    assert.deepEqual([hole("D23"), hole("EN")].map((h) => `${h.row}${h.column}`), ["19b", "19i"]);
+    // The mirror image, with the VIN row on the left, does not fit the layout.
+    const mirrored = devBoard();
+    [mirrored.headers.vin.y, mirrored.headers["3v3"].y] = [mirrored.headers["3v3"].y, mirrored.headers.vin.y];
+    const L = breadboardLayout(devBoardKeymap(keymap(), mirrored), mirrored, DEV_BOARD_LAYOUT);
+    assert.match(L.errors.join("; "), /vin pin row does not land on a column of holes/);
+  });
+
+  it("takes the board's ground from the side the buttons' ground rail is on", () => {
+    const { layout, keymap: k } = fresh();
+    const ground = layout.wires.find((w) => w.kind === "board-ground");
+    assert.deepEqual(ground, { kind: "board-ground", from: { breadboard: 1, row: 6, column: "a" }, to: { breadboard: 1, row: 6, rail: "left-ground" } });
+    // The GND pin of the other row is beside the right rail, which nothing else uses.
+    ground.from.column = "j";
+    ground.to.rail = "right-ground";
+    const errors = checkBreadboard(layout, k);
+    assert.ok(errors.some((e) => /pressing Up joins D13 instead of D13 and GND/.test(e)), errors.join("; "));
   });
 
   it("catches a pin wire in the wrong row beside the board", () => {
@@ -376,25 +405,151 @@ describe("ESP32 dev board", () => {
     layout.wires.find((w) => w.button === "minimize" && w.kind === "pin").from.row += 1;
     const errors = checkBreadboard(layout, k);
     assert.ok(errors.some((e) => /pressing Minimize joins D4 instead of D4 and GND/.test(e)), errors.join("; "));
-    assert.ok(errors.some((e) => /Minimize pin wire and Close pin wire both use Breadboard 2, row 10, j/.test(e)), errors.join("; "));
+    assert.ok(errors.some((e) => /Minimize pin wire and Close pin wire both use Breadboard 2, row 10, a/.test(e)), errors.join("; "));
   });
 
   it("says when the board leaves no free hole beside a row", () => {
     const d = devBoard();
-    d.headers["3v3"].y += 2.54;
+    d.headers.vin.y += 2.54;
     d.outline.width += 2.54;
     const L = breadboardLayout(devBoardKeymap(keymap(), d), d, DEV_BOARD_LAYOUT);
-    assert.match(L.errors.join("; "), /no free hole beside its 3v3 pin row/);
+    assert.match(L.errors.join("; "), /no free hole beside its vin pin row/);
   });
 
   it("has a drawing and tables that are up to date", () => {
     const { layout, keymap: k, board: d } = fresh();
     const text = readFileSync(join(ROOT, "hardware", "breadboard-dev-board.md"), "utf8").replace(/\r\n/g, "\n");
     assert.equal(fillGenerated(text, k, d, DEV_BREADBOARD_GENERATED, "breadboard-dev-board.md"), text);
-    assert.match(text, /`VIN` row in `b`, rows 5 to 19\. `3V3` row in `i`, rows 5 to 19/);
+    assert.match(text, /`3V3` row in `b`, rows 5 to 19\. `VIN` row in `i`, rows 5 to 19/);
     const svg = readFileSync(join(ROOT, "hardware", "breadboard-dev-board.svg"), "utf8").replace(/\r\n/g, "\n");
     assert.equal(breadboardSvg(layout), svg);
     assert.match(svg, /ESP32 dev board/);
+  });
+});
+
+describe("breadboard mockup", () => {
+  const picture = (layout) => {
+    const art = loadArt(layout.profile);
+    return { layout, art, scene: mockupScene(layout, art) };
+  };
+  const feather = () => picture(breadboardLayout(keymap(), board));
+  const dev = () => {
+    const d = loadDevBoard();
+    return picture(breadboardLayout(devBoardKeymap(keymap(), d), d, DEV_BOARD_LAYOUT));
+  };
+  const problems = (scene) => checkMockup(scene).join("; ");
+
+  it("looks up 830 holes from the breadboard art, and says when one is missing", () => {
+    const { layout, art } = feather();
+    const holes = readHoles(art.breadboard);
+    assert.deepEqual(holes.errors, []);
+    assert.equal(Object.values(holes.columns).flat().length, 630);
+    assert.deepEqual(Object.keys(holes.rails).sort(), ["left-ground", "left-power", "right-ground", "right-power"]);
+    assert.equal(Object.values(holes.rails).flatMap((rail) => Object.keys(rail)).length, 200);
+    // The art's grid is not square, and the - rail is the inner one on the left and the
+    // outer one on the right.
+    assert.ok(holes.pitch.x > holes.pitch.y * 1.2);
+    assert.ok(holes.rails["left-ground"][3][0] > holes.rails["left-power"][3][0]);
+    assert.ok(holes.rails["right-ground"][3][0] > holes.rails["right-power"][3][0]);
+    assert.equal(holes.rails["left-ground"][8], undefined);
+
+    let gone = false;
+    const broken = art.breadboard.replace(/<rect\b[^>]*\swidth="2\.15"[^>]*>/g, (tag) => (gone ? tag : ((gone = true), "")));
+    assert.match(readHoles(broken).errors.join("; "), /has 829 holes/);
+    assert.match(problems(mockupScene(layout, { ...art, breadboard: broken })), /has 829 holes/);
+    assert.match(readHoles(art.breadboard.replace(/id="Negative_Column"/, 'id="Column"')).errors.join("; "), /does not mark one - rail on its right side/);
+  });
+
+  it("puts every pin of both boards on its hole, and catches one that misses", () => {
+    for (const { scene, art } of [feather(), dev()]) {
+      assert.deepEqual(checkMockup(scene), []);
+      assert.deepEqual(checkPicture(mockupSvg(scene, art)), []);
+      assert.equal(scene.buttons.length, 15);
+      assert.equal(scene.wires.length, 32);
+    }
+    const { scene } = dev();
+    assert.equal(scene.board.pins[0].printed, "3V3");
+    assert.ok(scene.board.pins[0].at[0] < scene.board.pins.at(-1).at[0], "the 3V3 row is drawn left of the VIN row");
+    scene.board.pins[0].at[0] += HALF_HOLE + 0.1;
+    assert.match(problems(scene), /board pin 3V3 is drawn 1\.\d\d from its hole, more than half a hole/);
+  });
+
+  it("says when a board's art does not fit its holes", () => {
+    const { layout, art } = dev();
+    const narrow = mockupScene(layout, { ...art, board: art.board.replaceAll('cx="70.93"', 'cx="60.93"') });
+    assert.match(problems(narrow), /scaled 32% more one way than the other to fit its holes, more than 15%/);
+    const short = mockupScene(layout, { ...art, board: art.board.replace(/<circle\b[^>]*\scx="3\.88"[^>]*\sr="2\.32"[^>]*>/, "") });
+    assert.match(problems(short), /the board's art has pin rows of 15 and 14, and the board has 15 and 15/);
+  });
+
+  it("cuts the art of a button whose legs miss their rows, and keeps the art of one that fits", () => {
+    assert.ok(feather().scene.buttons.every((b) => b.clipped));
+    assert.ok(dev().scene.buttons.every((b) => !b.clipped));
+  });
+
+  it("catches a wire end off its hole, in a + rail, or in a hole another wire uses", () => {
+    const { scene, art } = feather();
+    const holes = readHoles(art.breadboard);
+    const ground = scene.wires.find((w) => w.name === "Mouse ground wire");
+    assert.ok(scene.groundHoles.has(ground.to.join(",")));
+    // A rail has no hole beside row 63, so the link ends beside row 61.
+    const link = scene.wires.find((w) => w.name === "link wire");
+    assert.ok(Math.abs(link.to[1] - scene.top - holes.rails["left-ground"][61][1]) < 0.01);
+
+    const off = structuredClone(scene);
+    off.wires[0].from[0] += 0.5;
+    assert.match(problems(off), /pin wire starts off a hole/);
+    const plus = structuredClone(scene);
+    const moved = plus.wires.find((w) => w.name === "Mouse ground wire");
+    moved.to[0] = Math.round((moved.to[0] + holes.rails["left-power"][3][0] - holes.rails["left-ground"][3][0]) * 100) / 100;
+    assert.deepEqual(checkMockup(plus), [`Mouse ground wire ends in a rail the art does not mark -, at ${moved.to.join(",")}`]);
+    const shared = structuredClone(scene);
+    shared.wires[1].from = [...shared.wires[0].from];
+    assert.match(problems(shared), /wire and .* wire share the hole at/);
+  });
+
+  it("catches a free hole under the board's art, and parts drawn over each other", () => {
+    const { scene } = dev();
+    const wide = structuredClone(scene);
+    wide.board.box.left -= 10;
+    assert.match(problems(wide), /board-ground wire starts in a hole under the board's art/);
+    const stacked = structuredClone(scene);
+    stacked.buttons[1].box = { ...stacked.buttons[0].box };
+    assert.match(problems(stacked), /the \w+ button and the \w+ button are drawn over each other/);
+    const onBoard = structuredClone(scene);
+    onBoard.buttons[0].box = { ...onBoard.board.box };
+    assert.match(problems(onBoard), /the board and the \w+ button are drawn over each other/);
+  });
+
+  it("catches a picture that names something it does not hold, or reaches outside itself", () => {
+    const { scene, art } = feather();
+    const svg = mockupSvg(scene, art);
+    assert.match(checkPicture(svg.replace('id="desc"', 'id="title"')).join("; "), /the id title is there more than once/);
+    assert.match(checkPicture(svg.replace('href="#art-button"', 'href="#art-knob"')).join("; "), /href="#art-knob" names an id that is not there/);
+    assert.match(checkPicture(svg.replace("url(#button-", "url(#knob-")).join("; "), /url\(#knob-[\w-]+\) names an id that is not there/);
+    assert.match(checkPicture(svg.replace("</svg>", "<script>1</script></svg>")).join("; "), /has a script/);
+    assert.match(checkPicture(svg.replace("</svg>", '<image href="data:image/png;base64,AA=="/></svg>')).join("; "), /base64 data; the picture names an address outside itself/);
+  });
+
+  it("has both pictures up to date, and they change when a button moves to another pin", () => {
+    for (const { layout, scene, art } of [feather(), dev()]) {
+      const svg = readFileSync(mockupPath(layout.profile), "utf8").replace(/\r\n/g, "\n");
+      assert.equal(mockupSvg(scene, art), svg);
+    }
+    const k = keymap();
+    Object.assign(k.buttons.find((b) => b.id === "mouse"), { pin: 35, label: "MOSI" });
+    const { layout, scene, art } = picture(breadboardLayout(k, board));
+    assert.notEqual(mockupSvg(scene, art), readFileSync(mockupPath(layout.profile), "utf8").replace(/\r\n/g, "\n"));
+  });
+
+  it("patches the dev board's wrong pin name only on the export it was measured on", () => {
+    const { layout, scene, art } = dev();
+    assert.equal(scene.board.patch.text, "D25");
+    assert.match(mockupSvg(scene, art), /<text class="patch"[^>]*>D25<\/text>/);
+    const again = mockupScene(layout, { ...art, board: art.board.replace("</svg>", "<!-- exported again --></svg>") });
+    assert.equal(again.board.patch, undefined);
+    assert.deepEqual(checkMockup(again), []);
+    assert.equal(feather().scene.board.patch, undefined);
   });
 });
 

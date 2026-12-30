@@ -860,7 +860,9 @@ with an ESP-WROOM-32 module. Version update: minor, `1.0.0-alpha.0.19.1` to
   dev board's path with warnings as errors is a test
 - [x] `tools/lib/breadboard.mjs` draws the dev board too: its `VIN` row in `b`, its `3V3`
   row in `i`, 6 mm buttons, all 15 on two breadboards. `check:hardware` proves it as it
-  proves the Feather's, and reports a row with no free hole beside it
+  proves the Feather's, and reports a row with no free hole beside it. That put the two
+  rows on the wrong sides: with the USB end towards row 1 the `3V3` row is in `b` and the
+  `VIN` row in `i`, corrected on 2026-12-30
 - [x] `hardware/breadboard-dev-board.md`, generated where the Feather's is, in `MIRRORED`,
   and linked once from `docs/program-the-remote.md` and from the parts list. It says the
   board does not fit the case, has no battery and does not sleep
@@ -948,6 +950,77 @@ retest, as decision 4 of the plan's decisions file recommends. Version update: m
   - Not run: any guide followed by a reader on real hardware
 - [ ] Owner: decision 5 of the plan's decisions file, the release at the end. The plan
   staged everything and committed nothing
+
+## Phase 36: Polish the Docs and the Website
+
+Worked with `.claude/prompts/polish-docs-and-github-pages.prompt.md`: the dev board's
+breadboard layout corrected, a side menu and tick boxes on the website, links in the print
+step, a page on compatible ESP32 boards, and a breadboard mockup drawn from real parts. It
+adds behaviour to the website, a check and tests, so it is a minor version update, applied
+on 2026-12-30 from `1.0.0-alpha.0.21.0` to `1.0.0-alpha.0.22.0`. Its items are listed here
+only.
+
+- [x] The dev board's breadboard layout matches the real board: with the USB end towards
+  row 1, the `3V3` row in `b` and the `VIN` row in `i`. `hardware/esp32-devkit-v1.json`
+  with the source, `DEV_BOARD_LAYOUT` and the ground wire's rule in
+  `tools/lib/breadboard.mjs`, the drawing, both tables and the steps of
+  `hardware/breadboard-dev-board.md`, `docs/developers.md`, two tests, and the
+  real-remote test's instruction
+- [x] A side menu with section links: `docs/_data/nav.json`, the layout, the style sheet,
+  `docs/assets/js/site.js` for the narrow window's **Menu** button, and a tab title that
+  names the page
+- [x] `tools/check-built-site.mjs`, `npm run check:built-site`, its step in the CI job
+  **Website builds**, and tests: every page in the menu once, and a small page that breaks
+  each rule
+- [x] Tick boxes in the **Done** column of the published checklist, made by the layout,
+  with names, remembered ticks and a **Clear the ticks** button from the script.
+  `docs/end-to-end-checklist.md` is unchanged
+- [x] `docs/build-the-remote.md`, **1. Print the case**: where the test piece's file is, a
+  link to the case guide's section on the ready-made print files, and two links to
+  **Measure before printing**
+- [x] `docs/compatible-esp32-boards.md`, each row with its maker's page and the date it was
+  read, and a pointer to it in `hardware/parts-list.md`, `docs/program-the-remote.md`,
+  `hardware/breadboard-dev-board.md` and `esp32/README.md`
+- [x] The mockup pictures: the art in `hardware/mockup/art/`, `tools/lib/mockup.mjs`, both
+  pictures in `docs/assets/mockup/` written by `npm run generate:wiring`, their checks in
+  `npm run check:hardware`, and 9 tests
+- [x] `docs/breadboard-mockup.md`, the **Board** list in the script, a link under the
+  drawing of each breadboard guide, and the built-site check's rule for the two pictures
+- [x] `docs/developers.md`: **Website**, **The breadboard layout**, **Hardware** and
+  **Checks**. `CHANGELOG.md`. `npm run site`. The real-remote kit made again with 0.22.0
+- [x] Check: `npm test` with `QUICKCAST_SELF_TEST=0`, `npm run check`, the built-site
+  check, and the real-remote test's `check-steps.mjs`
+  - Passed 2026-12-30: 260 tests, 258 passed and 2 skipped (the two screen tests in the real
+    host, by the quiet rule), all 9 checks with 782 screen checks, the link check over 37
+    guides, and `check-steps.mjs`. The built-site check passed on 21 pages of a local
+    stand-in for GitHub's build: kramdown and Liquid in GitHub's versions, without Jekyll
+  - Seen in that stand-in, in a headless browser at 1280 and 390 px: the menu, the tick
+    boxes ticked and kept after a reload, the compatibility page, and the mockup page with
+    each board chosen by the list, by the address and by the menu
+  - Not run: Jekyll itself. Docker did not answer, and it was not started. So the address
+    Jekyll gives the four `README.md` pages, and the **Source code** link, are first proven
+    by the CI step after a push
+  - Not run: any page in Firefox or Safari, the pictures on a computer without the Lato
+    font, `npm run check:links:external`, and a build of the
+    `adafruit_feather_esp32s3_nopsram` board that the compatibility page names
+  - Found, not changed: `docs/key-map-cheat-sheet.md` prints on 2 Letter pages, with the
+    old layout too. Its second table made it longer than one page
+- [ ] Owner: before pushing, confirm that the five art files in `hardware/mockup/art/` may
+  be published in a public repository. Three of them, the breadboard, the button and the
+  USB plug, carry layer names from a ready-made set, such as `Breadboard_-_2_Power_Strips`.
+  Say which, if any, must be replaced by a plain drawn shape
+- [ ] Owner: in the dev board's art, the eighth label from the USB end on the `VIN` row
+  reads `D26` and should read `D25`. The picture covers it with a patch. Export the art
+  again, copy it to `hardware/mockup/art/esp32-dev-board.svg`, and run
+  `npm run generate:wiring`: a new export gets no patch. Its two pin rows are also 8.25
+  pin spaces apart where a real board's are a whole number, so the picture is stretched a
+  little across
+- [ ] Owner: seat the real dev board with its USB end towards row 1 and confirm that the
+  `3V3` row is in column `b` and the `VIN` row in column `i`. If buttons were already
+  wired from the old tables, wire them again from the new ones
+- [ ] Owner: after pushing, open the website on a computer and on a phone. Look at the
+  menu, tick a box on the checklist and reload the page, and change the board on the mockup
+  page. See that the CI job **Website builds** passes with its new step
 
 ## Complete
 

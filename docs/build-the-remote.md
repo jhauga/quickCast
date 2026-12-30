@@ -34,8 +34,8 @@ A few words used throughout:
 
 ### Steps
 
-1. Read [the case guide](hardware/case/README.md). Some sizes in it are first guesses, so measure your buttons and switch, and change the values under **Measure before printing** that differ.
-2. Print `quickcast-test-piece.stl`. On a Creality Ender 3 V3 SE with PLA, print the ready-made `quickcast-test-piece.gcode` instead: the case guide's **Ready to print on a Creality Ender 3 V3 SE** shows how.
+1. Read [the case guide](hardware/case/README.md). Some sizes in it are first guesses, so measure your buttons and switch, and change the values under [Measure before printing](hardware/case/README.md#measure-before-printing) that differ.
+2. Print `quickcast-test-piece.stl`. It is in the `hardware\case` folder of the `quickCast` folder you downloaded in **Set up the laptop**. On a Creality Ender 3 V3 SE with PLA, print the ready-made `quickcast-test-piece.gcode` instead: the case guide's [Ready to print on a Creality Ender 3 V3 SE](hardware/case/README.md#ready-to-print-on-a-creality-ender-3-v3-se) shows how.
 
    It is two small pieces: a corner of the tray with one round screw recess, and a corner of the lid with one threaded post and one button socket.
 
@@ -43,7 +43,7 @@ A few words used throughout:
 
 3. Push a screw through the square piece from its flat side, so the head sinks into the round recess, and turn it into the threaded post with the hex key. It should turn by hand with the key, without forcing.
 4. Press a button into the socket. It should go in snugly, with its plunger through the round hole.
-5. If the screw or the button is too tight or too loose, change its value under **Measure before printing** and print the test piece again.
+5. If the screw or the button is too tight or too loose, change its value under [Measure before printing](hardware/case/README.md#measure-before-printing) and print the test piece again.
 6. Print `quickcast-tray.stl` and `quickcast-lid.stl` as they are saved: the tray on its floor, the lid face down. Neither needs supports. On the Creality Ender 3 V3 SE, `quickcast-case.gcode` prints both at once.
 7. Test-fit: a button should press into its socket snugly, the switch's lever should move freely in its slot, and the board should sit on its four pins with its USB-C socket in the end opening.
 

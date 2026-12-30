@@ -5,14 +5,15 @@
     "gpioNumbers": "ELEGOO wiki, 'First Look at the ESP32', https://wiki.elegoo.com/en/Robots&Kits/preparation/first-look-esp32, read 2026-12-29: the drawing esp32_devkit_pinout.png gives the same 30 printed labels in the same order, with the GPIO behind each one",
     "gpio": "Espressif, ESP-IDF GPIO reference for the ESP32, https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/peripherals/gpio.html, read 2026-12-29: 'GPIO34-39 can only be set as input mode and do not have software-enabled pullup or pulldown functions', 'Only pins that support both input & output have integrated pull-up and pull-down resistors', and 'TXD & RXD are usually used for flashing and debugging'",
     "module": "Espressif, ESP32-WROOM-32E and ESP32-WROOM-32UE datasheet v2.1, https://documentation.espressif.com/esp32-wroom-32e_esp32-wroom-32ue_datasheet_en.pdf, read 2026-12-29: 'Pins GPIO6 to GPIO11 ... are connected to the SPI flash integrated on the module', and the strapping pins are GPIO0, GPIO2, MTDI (GPIO12), MTDO (GPIO15) and GPIO5. IO16 is taken only in the variants with PSRAM",
+    "rowSides": "The same ELEGOO wiki drawing, esp32_devkit_pinout.png, read 2026-12-30: it shows the board from above with its USB socket at the bottom. Its left edge reads, top to bottom, EN VP VN D34 D35 D32 D33 D25 D26 D27 D14 D12 D13 GND VIN, and its right edge D23 D22 TX0 RX0 D21 D19 D18 D5 TX2 RX2 D4 D2 D15 GND 3V3. Turned half a turn, so the USB end is up, the 3V3 row is on the left and the VIN row on the right",
     "rowSpacing": "Seen with the board pressed into one breadboard on 2026-12-29: about one free hole beside each row, which puts the two rows 9 holes apart (22.86 mm). To confirm: the pins of both rows go into columns b and i, and a and j stay free",
     "overhang": "From the drawing at the ELEGOO wiki page above, scaled by its own pin spacing: about 9.8 mm from the USB end to the first pins, and 6.2 mm from the last pins to the far end. Rounded up to whole holes here, so the drawing never puts a part under the board"
   },
-  "units": "mm. x runs from the USB end (0) to the far end. y runs from the row that starts with VIN (0) to the row that starts with 3V3. The width is drawn so the hole beside each row stays free",
+  "units": "mm, seen from above with the USB end up. x runs from the USB end (0) to the far end. y grows to the right: from the row that starts with 3V3 (0) to the row that starts with VIN, the sides the rows are on with the USB end up (rowSides). The width is drawn so the hole beside each row stays free",
   "outline": { "length": 53.34, "width": 25.4 },
   "headers": {
     "vin": {
-      "y": 1.27,
+      "y": 24.13,
       "firstX": 10.16,
       "pitch": 2.54,
       "pins": [
@@ -34,7 +35,7 @@
       ]
     },
     "3v3": {
-      "y": 24.13,
+      "y": 1.27,
       "firstX": 10.16,
       "pitch": 2.54,
       "pins": [

@@ -91,6 +91,10 @@ TODO: put the laptop to sleep and check whether a remote button wakes it.
 
 [The remote emulator](emulator/README.md) runs this program, unchanged, on a computer, with an on-screen remote that sends its keys to Windows. It shows how the remote connects, sends keys, sleeps and wakes, before any parts arrive. It cannot stand in for the checks with the board: real Bluetooth, real timings and the battery monitor's readings still need the board.
 
+## Compatible ESP32 boards
+
+The environment and the `board` name that each other board takes are in [Compatible ESP32 boards](../docs/compatible-esp32-boards.md#for-developers).
+
 ## For developers
 
 - `include/keymap.h` is generated from `config/keymap.json`. Never edit it by hand. Its second table, used when `QUICKCAST_DEV_BOARD` is defined, takes the dev board's pins from `hardware/esp32-devkit-v1.json`.

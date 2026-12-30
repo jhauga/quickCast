@@ -38,6 +38,9 @@ export const SMALL_BUTTON = { sizeMm: 6, legColumns: ["e", "f"], legRows: 2, pin
 // anchor) in the given column, facing breadboard 1. Buttons wired to that row go on
 // breadboard 1, and buttons wired to the other row go below the board, so no wire
 // crosses a button.
+// A board file's x becomes rows going down and its y columns going right. So its y must
+// grow to the right as the board is seen from above with its USB end up: the row on the
+// left has the smaller y.
 export const FEATHER_LAYOUT = {
   name: "Feather ESP32-S3",
   file: "feather-esp32-s3.json",
@@ -60,10 +63,10 @@ export const DEV_BOARD_LAYOUT = {
   usb: "USB",
   breadboard: 1,
   firstRow: 5,
-  anchor: "vin",
+  anchor: "3v3",
   anchorColumn: "b",
-  buttonsForHeader: { vin: 0, "3v3": 1 },
-  rowNames: { vin: "`VIN` row", "3v3": "`3V3` row" },
+  buttonsForHeader: { "3v3": 0, vin: 1 },
+  rowNames: { "3v3": "`3V3` row", vin: "`VIN` row" },
   button: SMALL_BUTTON,
 };
 const LINK_ROW = 63; // where the two ground rails are joined
@@ -148,7 +151,10 @@ export function breadboardLayout(keymap, boardData, profile = FEATHER_LAYOUT) {
     wires.push({ kind: "ground", button: button.id, from: { breadboard, row: groundRow, column: shape.groundColumn }, to: { breadboard, row: groundRow, rail: "left-ground" } });
   }
 
-  const ground = board.pins.find((p) => p.signal === "GND");
+  // The buttons and the link use the left ground rails, so the board's ground wire starts
+  // beside a GND pin on the left. A wire to the right rail would join it to nothing.
+  const grounds = board.pins.filter((p) => p.signal === "GND");
+  const ground = grounds.find((p) => side(p.hole.column) === "left") ?? grounds[0];
   if (ground) {
     const hole = besidePin(ground);
     wires.push({ kind: "board-ground", from: hole, to: { breadboard: hole.breadboard, row: hole.row, rail: side(hole.column) === "left" ? "left-ground" : "right-ground" } });
@@ -298,8 +304,8 @@ const MARGIN = 30;
 const TOP = 60;
 const BOARD_PX = (BREADBOARD.widthMm / PITCH) * U;
 const SPACE_PX = 10; // drawn between the breadboards, which touch in real life
-const WIRE_COLOURS = ["#2563eb", "#16a34a", "#0d9488", "#ea580c", "#7c3aed", "#0891b2", "#65a30d", "#b45309", "#475569"];
-const GROUND_COLOUR = "#1f2328";
+export const WIRE_COLOURS = ["#2563eb", "#16a34a", "#0d9488", "#ea580c", "#7c3aed", "#0891b2", "#65a30d", "#b45309", "#475569"];
+export const GROUND_COLOUR = "#1f2328";
 
 const r1 = (n) => Math.round(n * 10) / 10;
 const px = (breadboard, column) => r1(MARGIN + breadboard * (BOARD_PX + SPACE_PX) + (column - EDGE_LEFT) * U);

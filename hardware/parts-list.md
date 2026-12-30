@@ -38,6 +38,10 @@ Five buttons in the second pack are spares.
 
 - **Not included:** a soldering iron, solder, safety glasses, wire strippers, flush cutters, a 5 mm hex key, a hot glue gun, a 3D printer and filament. A multimeter with a continuity beep is optional.
 
+## Compatible ESP32 boards
+
+Adafruit sells the Feather in other versions that share its circuit board, and many makers sell 30-pin ESP32 dev boards. Before buying a board other than the two in the tables, check it against [Compatible ESP32 boards](../docs/compatible-esp32-boards.md).
+
 ## Battery warning
 
 Buy the battery from the same shop as the board. Lithium batteries from other shops can use the same plug with the two wires swapped, which can destroy the board or start a fire. Adafruit's battery page says: "Polarity matches all Adafruit LiPoly/LiIon chargers and boards, other brands may have reverse polarity and can destroy your battery." Read [power.md](power.md) before the battery arrives.

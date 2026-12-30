@@ -5,6 +5,8 @@ A breadboard is a plastic board full of holes that holds parts and wires without
 
 ![The board and the 15 buttons on two breadboards, with a wire from each button to its pin](breadboard.svg)
 
+[The breadboard mockup](../breadboard-mockup.md#feather-esp32-s3) shows the same layout drawn as real parts.
+
 ## What you need
 
 | Part | Buy | Qty | Price each | Stock on 2026-12-27 |

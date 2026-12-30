@@ -1,0 +1,43 @@
+[
+  {
+    "pages": [
+      { "title": "Home", "url": "/" }
+    ]
+  },
+  {
+    "group": "Guides",
+    "pages": [
+      { "title": "Try the remote in your browser", "url": "/hardware/wokwi/" },
+      { "title": "Set up the laptop", "url": "/set-up-the-laptop.html" },
+      { "title": "Try without the remote", "url": "/try-without-the-remote.html" },
+      { "title": "Play with a filter", "url": "/play-with-a-filter.html" },
+      { "title": "Test with the TV", "url": "/test-with-the-tv.html" },
+      { "title": "Program the remote", "url": "/program-the-remote.html" },
+      { "title": "Build the remote", "url": "/build-the-remote.html" },
+      { "title": "End-to-end checklist", "url": "/end-to-end-checklist.html" },
+      { "title": "Cheat sheet", "url": "/key-map-cheat-sheet.html" }
+    ]
+  },
+  {
+    "group": "Hardware",
+    "pages": [
+      { "title": "Parts list", "url": "/hardware/parts-list.html" },
+      { "title": "Compatible ESP32 boards", "url": "/compatible-esp32-boards.html" },
+      { "title": "Wiring", "url": "/hardware/wiring.html" },
+      { "title": "Breadboard layout", "url": "/hardware/breadboard.html" },
+      { "title": "Breadboard layout: ESP32 dev board", "url": "/hardware/breadboard-dev-board.html" },
+      { "title": "Breadboard mockup", "url": "/breadboard-mockup.html" },
+      { "title": "Power and battery safety", "url": "/hardware/power.html" },
+      { "title": "Printable case", "url": "/hardware/case/" }
+    ]
+  },
+  {
+    "group": "Developers",
+    "pages": [
+      { "title": "For developers", "url": "/developers.html" },
+      { "title": "The remote's program", "url": "/esp32/" },
+      { "title": "The remote emulator", "url": "/esp32/emulator/" },
+      { "title": "Source code", "repository": true }
+    ]
+  }
+]

@@ -50,7 +50,7 @@ Work through them in this order:
 8. [End-to-end checklist](end-to-end-checklist.md): one evening of normal use, to prove it all works.
 9. [Cheat sheet](key-map-cheat-sheet.md): what every button does, on one printable page.
 
-The hardware guides: [parts list](hardware/parts-list.md), [wiring](hardware/wiring.md), [breadboard layout](hardware/breadboard.md), [power and battery safety](hardware/power.md), [printable case](hardware/case/README.md) and [the remote's program](esp32/README.md).
+The hardware guides: [parts list](hardware/parts-list.md), [compatible ESP32 boards](compatible-esp32-boards.md), [wiring](hardware/wiring.md), [breadboard layout](hardware/breadboard.md), [breadboard mockup](breadboard-mockup.md), [power and battery safety](hardware/power.md), [printable case](hardware/case/README.md) and [the remote's program](esp32/README.md).
 
 Developers: see [For developers](developers.md).
 

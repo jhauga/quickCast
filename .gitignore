@@ -6,6 +6,8 @@ task.bat
 *.code-workspace
 PLAN.md
 .user-tests/
+Gemfile
+Gemfile.lock
 
 # Dependencies
 node_modules/

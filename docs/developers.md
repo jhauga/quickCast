@@ -35,9 +35,9 @@ npm run check
 | `npm run check:screen` | Runs the screen's self-test in a headless Chrome or Edge: all 15 buttons and OK on every item, on every screen. Skipped if neither browser is found |
 | `npm run screenshots` | Saves screenshots of five screens at 1920x1080 and 3840x2160 to `.tmp/screenshots/` |
 | `node tools/gui-check.mjs --guide-pictures` | Makes the pictures of the screen that the guides show, from the demo data: `GUIDE_PICTURES` in `tools/gui-check.mjs` |
-| `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json`. It also checks the Wokwi pretend parts (the screen, the battery slider and the laptop light), whose wires are hidden in the picture: every wire to one is hidden and no button or GND wire is, every wire names a part in the picture, none is on a button's GPIO, their pins match the sketch, and the light reaches GND. Then the ESP32 dev board: its pin for each button, and its breadboard layout, as for the Feather's |
+| `npm run check:hardware` | Checks the board's pin list, the Wokwi sketch, the Wokwi wiring, the Wokwi guide's pin table and `hardware/wiring.md` against `keymap.json`. It also checks the Wokwi pretend parts (the screen, the battery slider and the laptop light), whose wires are hidden in the picture: every wire to one is hidden and no button or GND wire is, every wire names a part in the picture, none is on a button's GPIO, their pins match the sketch, and the light reaches GND. Then the ESP32 dev board: its pin for each button, and its breadboard layout, as for the Feather's. Last, the breadboard mockup of each layout: the art's breadboard has its 830 holes, every board pin is drawn within half a hole of its hole, every wire ends on a hole of its own and a ground wire in a rail the art marks `-`, no button is drawn over the board or another button, each picture stands alone, and both are up to date |
 | `npm run check:case` | Checks that everything fits in the printable case, that its STL files match the design and are closed, and that the print files were sliced from these STL files and not changed since |
-| `npm run generate:wiring` | Rewrites the pin table and drawing in `hardware/wiring.md`, and the tables and pictures of both breadboard guides |
+| `npm run generate:wiring` | Rewrites the pin table and drawing in `hardware/wiring.md`, the tables and drawings of both breadboard guides, and both mockup pictures in `docs/assets/mockup/` |
 | `npm run case` | Rebuilds the case's three STL files and preview images |
 | `npm run check:keymap` | Checks one key map file, `config/keymap.json` unless another path is given |
 | `npm run generate:keymap` | Rewrites `esp32/include/keymap.h` |
@@ -45,6 +45,7 @@ npm run check
 | `npm run generate:cheat-sheet` | Rewrites `docs/key-map-cheat-sheet.md` from `keymap.json`, `programs.json` and the test keys in `laptop/lib/Keys.ahk` |
 | `npm run site` | Rewrites the website's copies of the hardware and firmware guides in `docs/hardware/` and `docs/esp32/` |
 | `npm run check:links` | Checks every link in the repository's Markdown files, including `#section` anchors. A link must point to a file Git would publish, so a link to an ignored file fails here as it would on GitHub. Links in `docs/` must stay inside `docs/` |
+| `npm run check:built-site -- <folder>` | Checks a built copy of the website, such as the `_site` folder of a Jekyll build: the menu, the page it marks, the sections under it, the menu's links, the tab titles, the tick boxes and the mockup pictures. `npm run check` does not run it, because it needs a build. CI runs it on its own build |
 | `npm run check:links:external` | Also fetches every web address. npmjs.com answers 403 to automated requests, so its link always shows as a problem |
 | `npm run test:host` | Compiles and runs `tests/host/` with `g++` or `clang++`, including PlatformIO's MinGW compiler if it is installed. `wokwi_sketch_test.cpp` builds `hardware/wokwi/src/sketch.ino` unchanged against the stand-ins in `tests/host/wokwi_sketch/` and plays the simulation through: the dark start, the laptop light, every button and every screen. A test with a folder named after it, `tests/host/<name>/` beside `<name>_test.cpp`, gets that folder as its first include path |
 | `npm run firmware` | Builds the remote's firmware. Needs PlatformIO Core on PATH |
@@ -347,6 +348,7 @@ Recorded 2026-12-26 on the owner's laptop, Windows 11 build 26300, with the TV s
 | `hardware/parts-list.md` | Parts, links, prices and stock, with the date they were checked |
 | `hardware/wiring.md` | The wiring guide. Its pin table and drawing are generated |
 | `hardware/breadboard.md`, `hardware/breadboard-dev-board.md` | The breadboard guides, for the Feather and for the dev board. Their tables and pictures are generated |
+| `hardware/mockup/art/` | The art the breadboard mockup is drawn from: a breadboard, a button, both boards and a USB plug |
 | `hardware/power.md` | Battery, charging, the EN switch and the battery monitor |
 | `hardware/case/remote-case.mjs` | The printable case and its test piece, written with Manifold |
 | `hardware/wokwi/` | The browser simulation |
@@ -363,8 +365,9 @@ The dev board is a second, supported board for breadboards only: a 30-pin ESP32 
 
 - **Pin order and printed labels:** ELEGOO's picture of its USB-C ESP-32 board, read 2026-12-29: 15 pins in each row, a CP2102 USB chip, and **BOOT** and **EN** buttons. ELEGOO's wiki drawing of the same layout gives the GPIO behind each label.
 - **Which pins a button may use:** Espressif's ESP-IDF GPIO reference for the ESP32 (GPIO 34 to 39 have no pull-up, and GPIO 1 and 3 are the serial port that copies the program) and the ESP32-WROOM-32E datasheet v2.1 (GPIO 6 to 11 belong to the flash, and GPIO 0, 2, 5, 12 and 15 are strapping pins). That leaves exactly 15 pins the board brings out: 4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32 and 33. `checkDevBoard` in `tools/lib/hardware.mjs` fails on a pin that is used twice, not on the board, without a pull-up, or reserved.
-- **Row spacing:** 9 holes (22.86 mm), from one look at the board pressed into a breadboard: one free hole beside each row. TODO: confirm with the board. A board with its rows 10 holes apart covers every hole beside one of them. With that in `esp32-devkit-v1.json`, the layout reports `the board leaves no free hole beside its 3v3 pin row`, and the guide's answer is female-to-male jumper wires.
+- **Row spacing:** 9 holes (22.86 mm), from one look at the board pressed into a breadboard: one free hole beside each row. TODO: confirm with the board. A board with its rows 10 holes apart covers every hole beside one of them. With that in `esp32-devkit-v1.json`, the layout reports `the board leaves no free hole beside its vin pin row`, and the guide's answer is female-to-male jumper wires.
 - **Length:** from ELEGOO's wiki drawing, scaled by its pin spacing, and rounded up to whole holes.
+- **Which row is on which side:** the same wiki drawing, read 2026-12-30. It shows the board from above with its USB socket at the bottom, `VIN` at the bottom left and `3V3` at the bottom right. With the USB end up, towards row 1, the `3V3` row is on the left and the `VIN` row on the right, so the board file gives the `3V3` row the smaller `y`. A test in `tests/hardware.test.mjs` fails if the two rows change sides.
 - The board's names and keys still come from `config/keymap.json` alone. The seven buttons on the `VIN` row are Up, Down, Left, Right, OK, Back and Home, so with only seven buttons wired, quickCast's screen works.
 
 ### The case
@@ -418,13 +421,43 @@ Not modelled by the script: the firmware has `ENABLE_LEVELING_AFTER_G28` and `AU
 
 `tools/lib/breadboard.mjs` places the board and the 15 buttons on two full-size breadboards and draws `hardware/breadboard.svg`. A full-size breadboard has 63 rows, which holds the board and 8 buttons of 12 mm, or 12 buttons alone, so the board sits on breadboard 2 with its 16-pin row facing breadboard 1. Buttons wired to the 16-pin row go on breadboard 1, and buttons wired to the 12-pin row go below the board, so no wire crosses a button. Each button's pin wire and ground wire sit on opposite corners, which only join while it is pressed, so the check traces the circuit with every button turned both ways round. The half-size breadboard has room for only one or two buttons beside the board. The breadboards get a second board, with pin strips, that stays on them, so the board inside the remote needs no pin strips and the case keeps its depth.
 
-The same code draws the dev board's layout, `hardware/breadboard-dev-board.svg`, from `DEV_BOARD_LAYOUT`: the board's `VIN` row in column `b` and its `3V3` row in `i`, and small 6 mm buttons with legs in `e` and `f`, three rows apart, so all 15 fit on two breadboards with the board. `breadboardLayout` reports a pin row with no free hole beside it. `tools/hardware.mjs` checks the dev board's pins and layout with the Feather's, and `npm run generate:wiring` writes both.
+The same code draws the dev board's layout, `hardware/breadboard-dev-board.svg`, from `DEV_BOARD_LAYOUT`: the board's `3V3` row in column `b`, facing breadboard 1, and its `VIN` row in `i`, and small 6 mm buttons with legs in `e` and `f`, three rows apart, so all 15 fit on two breadboards with the board. The eight buttons on the `3V3` row go on breadboard 1, and the seven on the `VIN` row below the board.
+
+A board file's `x` becomes rows going down and its `y` columns going right, so `y` must grow to the right as the board is seen from above with its USB end up. The board's ground wire starts beside a `GND` pin on the left, whichever row that pin is in: the buttons and the wire joining the breadboards use the left ground rails, and the right one is joined to nothing. `breadboardLayout` reports a pin row with no free hole beside it. `tools/hardware.mjs` checks the dev board's pins and layout with the Feather's, and `npm run generate:wiring` writes both.
+
+`tools/lib/mockup.mjs` draws the same two layouts as real parts, for [the mockup page](breadboard-mockup.md): `docs/assets/mockup/feather-esp32-s3.svg` and `docs/assets/mockup/esp32-dev-board.svg`. It takes each part's place from `breadboardLayout`, so a picture cannot disagree with its guide's tables.
+
+- **Holes.** The art's breadboard is not drawn to scale: its columns are 8.35 apart and its rows 6.92. So every place is looked up from the art's own 830 hole rectangles, never worked out from one spacing. A rail has no hole beside every sixth row, so a wire to a rail ends in the nearest free rail hole, in the rail column nearest the line the art marks `-`.
+- **The board.** Its art is turned USB end up, then scaled along and across separately until its pins land on their holes: the Feather by 0.780 and 0.787, the dev board by 0.851 and 0.958. A difference above 15% is a problem, and so is a pin more than half a hole from its hole. The pins are read from the art. `BOARD_ART` holds what is not: which way the USB end points as drawn, the pin radius, and where the USB socket is across the board.
+- **Pin names.** The Feather's art has none, so each pin's printed name is drawn beside its hole. The dev board's art has its own. The export in the repository prints `D26` where `D25` belongs, so one patch covers that name. The patch is tied to that file's fingerprint, the first 16 digits of its SHA-256, and an export with another fingerprint gets none.
+- **Buttons.** The art is scaled so its body is the button's real size by the art's row spacing. A 6 mm button's legs then fall within half a hole of their rows and the art is used whole. A 12 mm button's do not, so its art is cut to the body and a small tab is drawn at each leg hole.
+- **One file.** Each art file goes in once, as a `<symbol>`, with a prefix on its ids and class names, because the files share names such as `cls-1`. The picture holds no script, no outside address and no base64 data.
+
+To bring in a new export of an art file, copy it over the file of the same name in `hardware/mockup/art/`, run `npm run generate:wiring`, and look at both pictures. If the check then reports a pin off its hole, the art's pins or its turn changed: measure it again and correct `BOARD_ART`. The plug's four measures, in `PLUG`, are told the same way.
 
 ## Website
 
 GitHub Pages publishes `docs/` only. The hardware and firmware guides live elsewhere, so `tools/site.mjs` copies them into `docs/hardware/` and `docs/esp32/` at the same relative paths, with links back into `docs/` adjusted and links to unpublished files turned into plain text. Edit the originals, never the copies, then run `npm run site`. `npm run check` fails if a copy is out of date.
 
 The repository is <https://github.com/jhauga/quickCast>, and the website is <https://jhauga.github.io/quickCast/>. GitHub Pages deploys it from branch `main`, folder `/docs` (the repository's **Settings**, **Pages**, **Deploy from a branch**), on every push to `main`. The CI job **Website builds** builds `docs/` with the same Jekyll setup, so a broken page fails a pull request before it is published.
+
+GitHub's own build makes the pages, so what a page needs beyond its Markdown is made by the one layout, `docs/_layouts/default.html`, in plain Liquid with no include tag:
+
+- **The menu** lists every page, in groups, from `docs/_data/nav.json`. A page's address there follows from its file: `index.md` is `/`, a `README.md` is its folder, and any other file is `<name>.html`. A test fails when a page under `docs/` is missing from the menu or listed twice.
+- **Section links.** Under the current page's name, the layout lists that page's `##` headings, read from the built page. `###` headings are left out.
+- **The tab's title** is the page's name from the menu's data, a bar and the site's name. The home page keeps the site's name alone.
+- **Tick boxes.** A table cell that holds only `[ ]` or `[x]` becomes a checkbox, so `docs/end-to-end-checklist.md` stays plain Markdown.
+
+`docs/assets/js/site.js` is the one script, loaded with `defer`. Every page works without it. It adds what HTML alone cannot:
+
+| With the script | Without it |
+| --- | --- |
+| On a narrow window the menu starts closed behind its **Menu** button | The menu shows, open |
+| On a wide window the menu scrolls to the current page's link | The menu starts at its top |
+| Each tick box is named after its row, a page's ticks are remembered in this browser, and a **Clear the ticks** button follows the table | The boxes tick, and a reload clears them |
+| On the mockup page a **Board** list shows one board's section at a time, and the chosen board's section name goes into the address | Every section shows, one under the other |
+
+`tools/check-built-site.mjs <folder>` checks a built copy of the site, and the CI job **Website builds** runs it on Jekyll's own output after every push. Nothing on a laptop runs Jekyll, so that step is the proof that the layout works in GitHub's build.
 
 ## Firmware
 

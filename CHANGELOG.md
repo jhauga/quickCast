@@ -2,6 +2,33 @@
 
 All notable changes to quickCast are recorded here. Versions follow [Semantic Versioning](https://semver.org/). Until the first release, versions take the form `1.0.0-alpha.<major>.<minor>.<patch>` and only the last three numbers move.
 
+## [1.0.0-alpha.0.22.0] - 2026-12-30
+
+The website has a menu at the side with the current page's sections under it, tick boxes on the checklist, a page on which other ESP32 boards fit, and a breadboard mockup drawn from real parts. The dev board's breadboard layout had its two pin rows on the wrong sides and is corrected.
+
+### Added
+
+- A side menu on the website. `docs/_data/nav.json` lists every page in four groups, and `docs/_layouts/default.html` loops over it. In a window 900 px wide or more, the menu is a column at the left that stays while the page scrolls. In a narrower one it opens under a **Menu** button. The current page is marked, and its `##` headings are listed under it as links.
+- `docs/assets/js/site.js`, the website's one script, loaded with `defer`. Every page works without it.
+- Tick boxes on the published end-to-end checklist. The layout turns each `[ ]` in a table cell into a checkbox, so `docs/end-to-end-checklist.md` is unchanged. The script names each box after its row, remembers a page's ticks in the browser, and adds a **Clear the ticks** button.
+- `docs/compatible-esp32-boards.md`: which boards fit in place of the Feather or the dev board as they are, which work with the wires moved, which cannot work, and how to tell, each row with its maker's page and the date it was read. No board on it has been tried. The parts list, the guide to programming the remote, the dev board's breadboard guide and `esp32/README.md` point to it.
+- `docs/breadboard-mockup.md` and its two pictures in `docs/assets/mockup/`: the parts in place on two breadboards, for the Feather and for the dev board. On the website a **Board** list shows one at a time, and the address can name the board. Both breadboard guides link to it.
+- `tools/lib/mockup.mjs`: draws each mockup from `breadboardLayout` and the art in `hardware/mockup/art/`, with every place looked up from the art's own holes. `npm run generate:wiring` writes the pictures.
+- `npm run check:hardware` checks the mockup: the art's 830 holes, every board pin within half a hole of its hole, every wire end on a hole of its own, ground wires in a rail marked `-`, no part drawn over another, each picture standing alone, and both up to date.
+- `tools/check-built-site.mjs` and `npm run check:built-site`: checks a built copy of the website for the menu, the page it marks, the sections under it, the menu's links, the tab titles, the tick boxes and the mockup pictures. The CI job **Website builds** runs it on Jekyll's output.
+- Tests: the dev board's `3V3` row left of its `VIN` row, its ground wire on the buttons' side, every page in the menu once, no Liquid tag in a page's text, a small built page that breaks each rule of the built-site check, the checklist's Markdown still plain, and each mockup check failing when broken.
+
+### Changed
+
+- The browser tab's title names the page, as in `Build the remote | quickCast`. The home page keeps `quickCast` alone.
+- `docs/build-the-remote.md`, **1. Print the case**: the step that prints the test piece says which folder the file is in, and links the case guide's section on the ready-made print files. Two other steps link **Measure before printing**.
+- `tools/hardware.mjs`: `--write` also writes the two mockup pictures.
+
+### Fixed
+
+- The dev board's breadboard layout was the mirror image of the real board. With the USB end towards row 1, the `3V3` row is on the left, in column `b`, and the `VIN` row on the right, in `i`. `hardware/esp32-devkit-v1.json` gives the two rows the right sides, with the source. The drawing and both tables of `hardware/breadboard-dev-board.md` are generated again, and the holes its steps name are corrected. Buttons wired from the old tables need wiring again from the new ones.
+- `tools/lib/breadboard.mjs`: the board's ground wire starts beside a `GND` pin on the side of the ground rail the buttons use, by a rule in the code. Before, it took the first `GND` pin in the board's file.
+
 ## [1.0.0-alpha.0.21.0] - 2026-12-29
 
 In a streaming video, **Up** goes full screen and **Down** goes back to the normal window. The plain-language guides are shorter: each step is one action, a way of doing a thing is said once, and each instruction lives in one place.

@@ -1,6 +1,6 @@
 {
   "name": "quickcast",
-  "version": "1.0.0-alpha.0.21.0",
+  "version": "1.0.0-alpha.0.22.0",
   "private": true,
   "description": "Connect a laptop to a TV with one button on a remote you build yourself.",
   "license": "MIT",
@@ -40,6 +40,7 @@
     "site": "node tools/site.mjs --write",
     "check:site": "node tools/site.mjs",
     "check:links": "node tools/check-links.mjs",
+    "check:built-site": "node tools/check-built-site.mjs",
     "check:links:external": "node tools/check-links.mjs --external",
     "generate:cheat-sheet": "node tools/cheat-sheet.mjs --write",
     "check:cheat-sheet": "node tools/cheat-sheet.mjs"
